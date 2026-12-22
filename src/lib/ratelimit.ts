@@ -1,6 +1,6 @@
 /**
  * @module lib/ratelimit
- * Per-IP sliding-window rate limiter (SPEC section 5: 20 requests/min).
+ * Per-IP sliding-window rate limiter.
  */
 import { API } from '../config';
 
@@ -19,23 +19,10 @@ export interface RateLimitResult {
   readonly resetMs: number;
 }
 
-type HeaderMap = Readonly<Record<string, string | string[] | undefined>>;
-
-/** First comma-separated, trimmed value of a header, or '' when absent. */
-function firstHeaderValue(headers: HeaderMap, name: string): string {
-  const raw = headers[name];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.split(',')[0]?.trim() ?? '';
-}
-
-/** Extracts the best-effort client IP address from request headers or socket info. */
-export function extractClientIp(headers: HeaderMap, remoteAddress?: string): string {
-  const candidates = [
-    firstHeaderValue(headers, 'x-forwarded-for'),
-    firstHeaderValue(headers, 'x-real-ip'),
-    remoteAddress?.trim() ?? '',
-  ];
-  return candidates.find((ip) => ip.length > 0) ?? 'unknown';
+/** Best-effort client IP. Vercel sets these headers itself. */
+export function extractClientIp(headers: Headers): string {
+  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return forwarded ?? headers.get('x-real-ip') ?? 'unknown';
 }
 
 /** In-memory per-IP sliding-window rate limiter with bounded IP tracking. */

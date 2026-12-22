@@ -3,29 +3,84 @@
  * Every tunable constant lives here, so no other file has magic numbers.
  */
 
-/** Server-side API, Gemini, cache, rate-limit and sanitisation constants. */
+/** Server-side HTTP and rate-limit constants. */
 export const API = {
-  geminiApiVersion: 'v1beta',
-  defaultModel: 'gemini-flash-lite-latest',
-  defaultFallbackModel: 'gemini-flash-lite-latest',
-  defaultEmbedModel: 'gemini-embedding-001',
   maxBodyBytes: 16 * 1024,
-  rateLimitMaxRequests: 20,
+  rateLimitMaxRequests: 240,
   rateLimitWindowMs: 60_000,
   rateLimitMaxIps: 1000,
-  geminiTimeoutMs: 10_000,
-  retryDelayMs: 250,
-  retryableStatuses: [429, 503],
-  cacheTtlMs: 3_600_000,
-  cacheMaxEntries: 200,
-  maxUserInputChars: 500,
-  maxLabelChars: 120,
-  maxAnswerChars: 600,
-  temperature: 0.4,
+  upstreamTimeoutMs: 8000,
 } as const;
 
-/** App identity shown in the UI. Rename per hackathon. */
+/** App identity shown in the UI. */
 export const APP = {
   name: 'PayPlug',
   tagline: 'Pay for the outcome, not the button press',
 } as const;
+
+/**
+ * What a resident buys. One "wash minute" is one current sample, so a
+ * 40-minute wash can be demonstrated in seconds.
+ */
+export const WASH = {
+  minutes: 40,
+  pricePaise: 2000,
+} as const;
+
+/** How current readings are judged. Tuned per machine model on installation. */
+export const METER = {
+  /** Below this the motor is not turning. */
+  runMinMilliamps: 500,
+  /** Above this the motor is jammed or shorted. */
+  overloadMilliamps: 6000,
+  /** Consecutive idle minutes before the machine counts as stopped. */
+  idleLimitMinutes: 5,
+} as const;
+
+/** Payment limits. */
+export const MONEY = {
+  /** Razorpay rejects refunds below INR 1.00. */
+  minRefundPaise: 100,
+} as const;
+
+/** How long the server waits before it settles without hearing from the device. */
+export const TIMEOUT = {
+  heartbeatMs: 15_000,
+  pickupMs: 60_000,
+  /** The browser demo has no network, so it can give up sooner. */
+  demoHeartbeatMs: 4000,
+} as const;
+
+/** Storage lifetimes and list sizes. */
+export const STORAGE = {
+  sessionTtlSeconds: 7 * 24 * 3600,
+  lockTtlSeconds: 20,
+  lockRetryMs: 60,
+  lockAttempts: 40,
+  recentSessions: 25,
+} as const;
+
+/** Behaviour of the simulated washer in the browser. */
+export const TWIN = {
+  tickMs: 400,
+  batchSize: 4,
+  pollEveryTicks: 2,
+  noiseMilliamps: 12,
+  baseMilliamps: 1900,
+  swingMilliamps: 420,
+  jamMilliamps: 9200,
+  /** Wash minute at which the guided demo pulls the plug. */
+  guidedPlugPullMinute: 32,
+} as const;
+
+/** Browser polling interval for session progress. */
+export const SESSION_POLL_MS = 500;
+
+/** The machine simulated in Wokwi. */
+export const WOKWI_MACHINE = 'WASHER-01';
+
+/**
+ * Public on purpose: it belongs to the simulated machines, whose source is open.
+ * A real device gets its own secret at installation (see `deviceKeyFor`).
+ */
+export const DEMO_DEVICE_KEY = 'payplug-public-demo-device-key';

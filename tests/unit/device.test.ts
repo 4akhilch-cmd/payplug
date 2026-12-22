@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createBrowserDemo,
+  createDemoFromQuery,
+  type DemoSetup,
+} from '../../src/device/create-demo';
+import type { DemoSnapshot } from '../../src/device/demo';
+
+interface Rig extends DemoSetup {
+  readonly run: (ticks: number) => Promise<DemoSnapshot>;
+  readonly wait: (ms: number) => void;
+  readonly texts: () => string;
+}
+
+/** The browser demo with a clock that moves 400 ms per tick. */
+function createRig(): Rig {
+  let now = 0;
+  const setup = createBrowserDemo(() => now);
+  return {
+    ...setup,
+    run: async (ticks) => {
+      for (let tick = 0; tick < ticks; tick += 1) {
+        now += 400;
+        await setup.demo.step();
+      }
+      return setup.demo.getSnapshot();
+    },
+    wait: (ms) => {
+      now += ms;
+    },
+    texts: () =>
+      setup.demo
+        .getSnapshot()
+        .events.map(({ text }) => text)
+        .join('\n'),
+  };
+}
+
+describe('simulated washer', () => {
+  it('stays locked until paid, then delivers the whole wash', async () => {
+    const { demo, run } = createRig();
+    expect((await run(6)).twin?.isRelayOn).toBe(false);
+    await demo.pay();
+    expect((await run(2)).twin?.isRelayOn).toBe(true);
+    const { session, twin } = await run(45);
+    expect(twin).toMatchObject({ isRelayOn: false, milliamps: 0 });
+    expect(session).toMatchObject({
+      status: 'settled',
+      endReason: 'completed',
+      deliveredMinutes: 40,
+    });
+  });
+
+  it('guided run pulls the plug at minute 32 and refunds ₹4.00', async () => {
+    const { demo, run, texts } = createRig();
+    await demo.pay(true);
+    const { session } = await run(50);
+    expect(session).toMatchObject({
+      endReason: 'machine-stopped',
+      deliveredMinutes: 32,
+      settlement: { refundPaise: 400 },
+    });
+    expect(texts()).toContain('resident gets ₹4.00 back');
+  });
+
+  it('cuts the relay itself on a jam', async () => {
+    const { demo, run, texts } = createRig();
+    await demo.pay();
+    await run(12);
+    await demo.act('jam');
+    const { session, twin } = await run(1);
+    expect(twin?.isRelayOn).toBe(false);
+    expect(session?.endReason).toBe('overload');
+    expect(texts()).toContain('cut the relay by itself');
+  });
+
+  it('refunds after a power cut, or resumes if power returns in time', async () => {
+    const lost = createRig();
+    await lost.demo.pay();
+    await lost.run(22);
+    await lost.demo.act('cutPower');
+    expect((await lost.run(12)).session?.endReason).toBe('device-lost');
+
+    const back = createRig();
+    await back.demo.pay();
+    await back.run(22);
+    await back.demo.act('cutPower');
+    await back.demo.act('restorePower');
+    const { session } = await back.run(40);
+    expect(session).toMatchObject({ endReason: 'completed', deliveredMinutes: 40 });
+  });
+
+  it('rejects forged and replayed unlocks', async () => {
+    const { demo, run, texts } = createRig();
+    await demo.act('attack');
+    expect(texts()).toContain('Forged unlock rejected');
+    expect(texts()).not.toContain('Replayed');
+    await demo.pay();
+    await run(50);
+    await demo.act('attack');
+    expect(texts()).toContain('Replayed old unlock rejected');
+    expect(demo.getSnapshot().twin?.isRelayOn).toBe(false);
+  });
+});
+
+describe('demo controls', () => {
+  it('sends a second payer their money back without touching the first wash', async () => {
+    const { demo, run, texts } = createRig();
+    await demo.pay();
+    await run(8);
+    await demo.payWhileBusy();
+    expect(texts()).toContain('₹20.00 sent back');
+    expect(demo.getSnapshot().session?.status).toBe('running');
+    expect(demo.getSnapshot().ledger.entries).toHaveLength(1);
+  });
+
+  it('ignores a double tap on pay and overlapping steps', async () => {
+    const { demo } = createRig();
+    await Promise.all([demo.pay(), demo.pay()]);
+    await Promise.all([demo.step(), demo.step()]);
+    expect(demo.getSnapshot().events).toHaveLength(1);
+  });
+
+  it('shows a tampered ledger', async () => {
+    const { demo, run, tamper } = createRig();
+    await tamper?.();
+    expect(demo.getSnapshot().ledger.entries).toHaveLength(0);
+    await demo.pay(true);
+    await run(50);
+    await tamper?.();
+    expect(demo.getSnapshot().ledger.brokenAt).toBe(0);
+  });
+
+  it('uses the server for ?machine= and shows its errors', async () => {
+    const setup = createDemoFromQuery('?machine=WASHER-01', () =>
+      Promise.resolve(new Response('', { status: 503 })),
+    );
+    expect(setup).toMatchObject({ machineId: 'WASHER-01', tamper: null });
+    expect(setup.demo.twin).toBeNull();
+    await setup.demo.act('jam');
+    await setup.demo.pay(true);
+    await setup.demo.step();
+    expect(setup.demo.getSnapshot()).toMatchObject({ error: 'HTTP 503', isPaying: false });
+    expect(createDemoFromQuery('', fetch).demo.twin).not.toBeNull();
+  });
+
+  it('copes with a failure that is not an Error', async () => {
+    const setup = createDemoFromQuery('?machine=W-01', () =>
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      Promise.reject('offline'),
+    );
+    await setup.demo.pay();
+    expect(setup.demo.getSnapshot().error).toBe('Something went wrong.');
+  });
+});

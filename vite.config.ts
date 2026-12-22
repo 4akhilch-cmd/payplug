@@ -1,65 +1,72 @@
 /**
  * @file Vite build and dev-server configuration.
- * In `npm run dev`, mounts the Vercel serverless handlers in `api/` at
+ * In `npm run dev`, mounts the Vercel function in `api/` at
  * `/api/*` and loads server-only `.env` keys into `process.env`, so local
  * development works without the Vercel CLI.
  */
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import type { ApiHandler } from './src/lib/http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { WebHandler } from './src/lib/http';
 
-/** Add every new `api/<name>.ts` route here so `npm run dev` serves it. */
-const API_ROUTES = new Set(['ask', 'health']);
-
-const SERVER_ENV_KEYS = ['GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_EMBED_MODEL'] as const;
+const SERVER_ENV_KEYS = [
+  'RAZORPAY_KEY_ID',
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_WEBHOOK_SECRET',
+  'UPSTASH_REDIS_REST_URL',
+  'UPSTASH_REDIS_REST_TOKEN',
+  'DEVICE_KEY',
+] as const;
 
 /** Hydrates server-only env vars from `.env` files without overriding shell env. */
 function hydrateServerEnv(mode: string): void {
   const loaded = loadEnv(mode, process.cwd(), '');
   for (const key of SERVER_ENV_KEYS) {
-    if (!process.env[key] && loaded[key]) {
-      process.env[key] = loaded[key];
-    }
+    if (!process.env[key] && loaded[key]) process.env[key] = loaded[key];
   }
 }
 
-/** Vite dev plugin that mounts `api/<route>.ts` at `/api/<route>`. */
+/** Converts a Node request to the web-standard one Vercel passes. */
+async function toWebRequest(req: IncomingMessage): Promise<Request> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of req) chunks.push(chunk as Uint8Array);
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) headers.set(name, String(value));
+  const method = req.method ?? 'GET';
+  return new Request(new URL(req.url ?? '/', 'http://localhost'), {
+    method,
+    headers,
+    ...(method === 'GET' ? {} : { body: Buffer.concat(chunks) }),
+  });
+}
+
+/** Runs the handler and copies its answer to the Node response. */
+async function serve(
+  handler: WebHandler,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const response = await handler(await toWebRequest(req));
+  res.statusCode = response.status;
+  response.headers.forEach((value, name) => res.setHeader(name, value));
+  res.end(await response.text());
+}
+
+/** Mounts `api/[action].ts` at `/api/*` during `npm run dev`. */
 function localApiPlugin(mode: string): Plugin {
   return {
     name: 'local-api',
     configureServer(server) {
       hydrateServerEnv(mode);
       server.middlewares.use((req, res, next) => {
-        const pathname = (req.url ?? '').split('?')[0] ?? '';
-        if (!pathname.startsWith('/api/')) {
+        if (!req.url?.startsWith('/api/')) {
           next();
           return;
         }
-        const route = pathname.slice('/api/'.length);
-        if (!API_ROUTES.has(route)) {
-          res.statusCode = 404;
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.end(JSON.stringify({ error: 'Not found.' }));
-          return;
-        }
-        void (async () => {
-          try {
-            const mod = (await server.ssrLoadModule(`/api/${route}.ts`)) as {
-              default?: ApiHandler;
-            };
-            if (typeof mod.default !== 'function') {
-              res.statusCode = 500;
-              res.setHeader('Content-Type', 'application/json; charset=utf-8');
-              res.end(JSON.stringify({ error: 'API handler unavailable.' }));
-              return;
-            }
-            await mod.default(req, res);
-          } catch {
-            res.statusCode = 500;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ error: 'Internal server error.' }));
-          }
-        })();
+        server
+          .ssrLoadModule('/api/[action].ts')
+          .then((module) => serve(module['POST'] as WebHandler, req, res))
+          .catch(next);
       });
     },
   };

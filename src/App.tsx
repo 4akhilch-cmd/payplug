@@ -1,38 +1,75 @@
 /**
  * @module App
- * Root component: page heading plus the ask flow. Composition only; state
- * lives in hooks and markup lives in components.
+ * Page composition. State lives in {@link useDemo}; rules live in `src/core`.
  */
 import type { ReactElement } from 'react';
-import { AnswerStatus } from './components/AnswerStatus';
-import { AskForm } from './components/AskForm';
-import { APP } from './config';
-import { useAsk } from './hooks/useAsk';
-import type { FetchLike } from './lib/api-client';
+import { HowItWorks } from './components/HowItWorks';
+import { Ledger } from './components/Ledger';
+import { MachinePanel } from './components/MachinePanel';
+import { Phone } from './components/Phone';
+import { WOKWI_MACHINE } from './config';
+import type { DemoSetup } from './device/create-demo';
+import { useDemo } from './hooks/useDemo';
 
-/** Props for {@link App}; `fetchFn` is injected only in tests. */
-export interface AppProps {
-  readonly fetchFn?: FetchLike;
+/** Headline and the button that shows everything in twenty seconds. */
+function Hero({ onStart }: { readonly onStart: (() => void) | null }): ReactElement {
+  return (
+    <header className="hero">
+      <p className="brand">PayPlug</p>
+      <h1>Pay for the wash, not the button press.</h1>
+      <p className="hero-lead">
+        PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the money
+        for the minutes you didn&apos;t get.
+      </p>
+      {onStart && (
+        <button type="button" className="start" onClick={onStart}>
+          Watch a wash get cut short
+        </button>
+      )}
+    </header>
+  );
 }
 
-/**
- * Renders the whole app.
- * @param props See {@link AppProps}.
- * @returns The app tree.
- */
-export function App({ fetchFn }: AppProps = {}): ReactElement {
-  const { state, ask } = useAsk(fetchFn);
+/** Links between the in-browser machine and the separate ESP32. */
+function ModeSwitch({ isConnected }: { readonly isConnected: boolean }): ReactElement {
+  return isConnected ? (
+    <p className="mode">
+      Connected to a separate ESP32 through the server. <a href="/">Use the in-page washer</a>
+    </p>
+  ) : (
+    <p className="mode">
+      Everything runs in this page.{' '}
+      <a href={`/?machine=${WOKWI_MACHINE}`}>Use the ESP32 in Wokwi instead</a>
+    </p>
+  );
+}
+
+/** Renders the whole page. */
+export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
+  const { demo, machineId, tamper } = setup;
+  const snapshot = useDemo(demo);
+  const { session, twin, ledger, isPaying, error } = snapshot;
+  const isIdle = !isPaying && (session === null || session.status === 'settled');
+  const start = (): void => {
+    void demo.pay(true);
+    document.getElementById('demo')?.scrollIntoView();
+  };
   return (
     <>
-      <h1>{APP.name}</h1>
-      <p>{APP.tagline}</p>
-      <AskForm
-        busy={state.status === 'loading'}
-        onAsk={(question) => {
-          void ask(question);
-        }}
-      />
-      <AnswerStatus state={state} />
+      <Hero onStart={twin && isIdle ? start : null} />
+      <section className="stage" id="demo" aria-label="Live machine">
+        <Phone
+          machineId={machineId}
+          session={session}
+          isPaying={isPaying}
+          error={error}
+          onPay={() => void demo.pay()}
+        />
+        <MachinePanel demo={demo} snapshot={snapshot} />
+      </section>
+      <ModeSwitch isConnected={twin === null} />
+      <Ledger ledger={ledger} onTamper={tamper && (() => void tamper())} />
+      <HowItWorks isConnected={twin === null} />
     </>
   );
 }

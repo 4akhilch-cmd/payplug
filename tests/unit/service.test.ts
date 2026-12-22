@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_DEVICE_KEY, STORAGE } from '../../src/config';
+import { signReport, verifyUnlock } from '../../src/core/protocol';
+import { withLock } from '../../src/service/lock';
+import { createWorld, FULL_WASH, IDLE, JAM, MACHINE, minutes, RUNNING } from './helpers';
+
+describe('a paid wash', () => {
+  it('unlocks for the device challenge, runs, and keeps everything when complete', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    const challenge = { machineId: MACHINE, nonce: 'nonce-1' };
+    const { unlock } = await world.backend.poll(challenge);
+    expect(unlock).toMatchObject({ sessionId: session.id, minutes: 40, fromSeq: 1 });
+    expect(await verifyUnlock(DEMO_DEVICE_KEY, challenge, unlock!)).toBe(true);
+
+    expect(await world.report(session, 1, FULL_WASH)).toBe(false);
+    const settled = await world.backend.getSession(session.id);
+    expect(settled).toMatchObject({
+      status: 'settled',
+      settlement: { keptPaise: 2000, refundPaise: 0 },
+      refundId: null,
+    });
+    expect(world.refunds).toEqual([]);
+    expect((await world.backend.poll(challenge)).unlock).toBeNull();
+  });
+
+  it('refunds ₹4.00 when the plug is pulled after 32 of 40 minutes', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    expect(await world.report(session, 1, minutes(32, RUNNING))).toBe(true);
+    expect(await world.report(session, 2, minutes(5, IDLE))).toBe(false);
+    expect(world.refunds).toEqual([
+      { paymentId: session.paymentId, amountPaise: 400, idempotencyKey: `refund-${session.id}` },
+    ]);
+    const { entries, brokenAt } = await world.backend.getLedger();
+    expect(entries.map(({ record }) => record)).toMatchObject([
+      { refundPaise: 400, endReason: 'machine-stopped', deliveredMinutes: 32 },
+    ]);
+    expect(brokenAt).toBeNull();
+  });
+
+  it('settles from the last proven minute when the device goes silent', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    await world.report(session, 1, minutes(20, RUNNING));
+    world.advance(15_000);
+    expect((await world.backend.getSession(session.id)).status).toBe('running');
+    world.advance(1);
+    expect(await world.backend.getSession(session.id)).toMatchObject({
+      endReason: 'device-lost',
+      settlement: { refundPaise: 1000 },
+    });
+  });
+
+  it('refunds everything when no device ever picks the wash up', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    world.advance(60_001);
+    expect((await world.backend.poll({ machineId: MACHINE, nonce: 'n' })).unlock).toBeNull();
+    expect(await world.backend.getSession(session.id)).toMatchObject({
+      endReason: 'never-started',
+      settlement: { refundPaise: 2000 },
+    });
+  });
+
+  it('resumes after a short power cut with only the remaining minutes', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    await world.report(session, 1, minutes(10, RUNNING));
+    const { unlock } = await world.backend.poll({ machineId: MACHINE, nonce: 'after-reboot' });
+    expect(unlock).toMatchObject({ minutes: 30, fromSeq: 2 });
+  });
+});
+
+describe('money safety', () => {
+  it('refunds a second payer in full while the machine is busy', async () => {
+    const world = createWorld();
+    const first = await world.pay();
+    const second = await world.pay();
+    expect(second).toMatchObject({
+      endReason: 'machine-busy',
+      settlement: { refundPaise: 2000 },
+    });
+    expect((await world.backend.getSession(first.id)).status).toBe('paid');
+  });
+
+  it('settles once when reports, reads and a repeated confirmation race', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    await Promise.all([
+      world.report(session, 1, [RUNNING, JAM]),
+      world.report(session, 1, [RUNNING, JAM]),
+      world.backend.getSession(session.id),
+    ]);
+    expect(world.refunds).toHaveLength(1);
+    expect((await world.backend.getLedger()).entries).toHaveLength(1);
+  });
+
+  it('confirms the same payment twice without restarting the wash', async () => {
+    const world = createWorld();
+    const { orderId } = await world.backend.createOrder(MACHINE);
+    const proof = await world.backend.simulatePayment(orderId);
+    const first = await world.backend.confirmPayment(proof);
+    await world.report(first, 1, FULL_WASH);
+    expect((await world.backend.confirmPayment(proof)).status).toBe('settled');
+  });
+
+  it('retries the refund later when the gateway is down', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    world.failRefunds(true);
+    await expect(world.report(session, 1, [JAM])).rejects.toThrow('gateway down');
+    await expect(world.backend.getSession(session.id)).rejects.toThrow('gateway down');
+    world.failRefunds(false);
+    expect((await world.backend.getSession(session.id)).status).toBe('settled');
+    expect(world.refunds).toHaveLength(1);
+    expect((await world.backend.getLedger()).entries).toHaveLength(1);
+  });
+
+  it('keeps money exact over many random washes', async () => {
+    const world = createWorld();
+    let seed = 7;
+    const random = (): number => {
+      seed = (seed * 16_807) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    for (let wash = 0; wash < 60; wash += 1) {
+      const session = await world.pay();
+      let isRunning = true;
+      for (let seq = 1; isRunning; seq += 1) {
+        const samples = minutes(4, 0).map(() => (random() < 0.7 ? RUNNING : IDLE));
+        if (random() < 0.05) samples.push(JAM);
+        isRunning = await world.report(session, seq, samples);
+      }
+    }
+    const { entries, brokenAt } = await world.backend.getLedger();
+    const refunded = entries.reduce((sum, { record }) => sum + record.refundPaise, 0);
+    expect(entries).toHaveLength(60);
+    expect(brokenAt).toBeNull();
+    expect(world.refunds.reduce((sum, refund) => sum + refund.amountPaise, 0)).toBe(refunded);
+  });
+});
+
+describe('refusals', () => {
+  it('refuses forged payments, unknown orders and unknown washes', async () => {
+    const world = createWorld();
+    const { orderId } = await world.backend.createOrder(MACHINE);
+    const proof = await world.backend.simulatePayment(orderId);
+    await expect(
+      world.backend.confirmPayment({ ...proof, signature: 'f'.repeat(64) }),
+    ).rejects.toMatchObject({ status: 401 });
+    const stray = await world.backend.simulatePayment('order_unknown');
+    await expect(world.backend.confirmPayment(stray)).rejects.toMatchObject({ status: 404 });
+    await expect(world.backend.getSession('nope')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('refuses reports with a bad signature or for another machine', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    const report = { machineId: MACHINE, sessionId: session.id, seq: 1, samples: [RUNNING] };
+    await expect(world.backend.report({ ...report, signature: 'bad' })).rejects.toMatchObject({
+      status: 401,
+    });
+    const elsewhere = await signReport(DEMO_DEVICE_KEY, { ...report, machineId: 'WASHER-02' });
+    await expect(world.backend.report(elsewhere)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('gives up when a lock never frees, and leaves it alone if it changed hands', async () => {
+    const { store } = createWorld();
+    await store.setIfAbsent('lock:x', 'someone', STORAGE.lockTtlSeconds);
+    await expect(withLock(store, 'x', () => Promise.resolve(1))).rejects.toMatchObject({
+      status: 503,
+    });
+    await withLock(store, 'y', () => store.set('lock:y', 'someone else'));
+    expect(await store.get('lock:y')).toBe('someone else');
+  });
+});

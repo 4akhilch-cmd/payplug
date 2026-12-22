@@ -1,0 +1,125 @@
+/**
+ * @module core/session
+ * The life of one paid wash as pure state changes. No clock, storage or
+ * network here: the service layer supplies those.
+ */
+import { METER } from '../config';
+import type { Settlement } from './settlement';
+
+/** Why a wash ended. */
+export type EndReason =
+  'completed' | 'machine-stopped' | 'overload' | 'device-lost' | 'never-started' | 'machine-busy';
+
+/** Where a wash is in its life. */
+export type SessionStatus = 'created' | 'paid' | 'running' | 'ended' | 'settled';
+
+/** One paid wash. */
+export interface Session {
+  readonly id: string;
+  readonly machineId: string;
+  readonly orderId: string;
+  readonly paymentId: string | null;
+  readonly status: SessionStatus;
+  readonly paidPaise: number;
+  readonly boughtMinutes: number;
+  readonly deliveredMinutes: number;
+  readonly idleMinutes: number;
+  readonly lastSeq: number;
+  readonly samples: readonly number[];
+  readonly createdAt: number;
+  /** Last time payment or the device moved this session forward. */
+  readonly lastSeenAt: number;
+  readonly endReason: EndReason | null;
+  readonly settlement: Settlement | null;
+  readonly refundId: string | null;
+}
+
+/** What is known when an order is created. */
+export type NewSession = Pick<
+  Session,
+  'id' | 'machineId' | 'orderId' | 'paidPaise' | 'boughtMinutes' | 'createdAt'
+>;
+
+/** How long to wait for a silent device. */
+export interface SilenceLimits {
+  readonly heartbeatMs: number;
+  readonly pickupMs: number;
+}
+
+/** Starts a session that is waiting for payment. */
+export function createSession(input: NewSession): Session {
+  return {
+    ...input,
+    paymentId: null,
+    status: 'created',
+    deliveredMinutes: 0,
+    idleMinutes: 0,
+    lastSeq: 0,
+    samples: [],
+    lastSeenAt: input.createdAt,
+    endReason: null,
+    settlement: null,
+    refundId: null,
+  };
+}
+
+/** Records the payment; the machine may now be unlocked. */
+export function markPaid(session: Session, paymentId: string, now: number): Session {
+  return { ...session, status: 'paid', paymentId, lastSeenAt: now };
+}
+
+/** Ends the wash; settlement follows. */
+export function endSession(session: Session, endReason: EndReason): Session {
+  return { ...session, status: 'ended', endReason };
+}
+
+/** True while the machine may still be running for this session. */
+export function isActive(session: Session): boolean {
+  return session.status === 'paid' || session.status === 'running';
+}
+
+/** Applies one current reading (one wash minute). */
+function applySample(session: Session, milliamps: number): Session {
+  const next = { ...session, samples: [...session.samples, milliamps] };
+  if (milliamps >= METER.overloadMilliamps) return endSession(next, 'overload');
+  if (milliamps < METER.runMinMilliamps) return applyIdleMinute(next);
+  const running = { ...next, deliveredMinutes: next.deliveredMinutes + 1, idleMinutes: 0 };
+  const isDone = running.deliveredMinutes >= running.boughtMinutes;
+  return isDone ? endSession(running, 'completed') : running;
+}
+
+/** Counts a minute with no motor current and stops at the idle limit. */
+function applyIdleMinute(session: Session): Session {
+  const idle = { ...session, idleMinutes: session.idleMinutes + 1 };
+  if (idle.idleMinutes < METER.idleLimitMinutes) return idle;
+  return endSession(idle, idle.deliveredMinutes > 0 ? 'machine-stopped' : 'never-started');
+}
+
+/**
+ * Applies a verified batch of readings. A batch the server already has
+ * (`seq` not newer) changes nothing, so a device can safely resend.
+ */
+export function applyReadings(
+  session: Session,
+  batch: { readonly seq: number; readonly samples: readonly number[] },
+  now: number,
+): Session {
+  if (!isActive(session) || batch.seq <= session.lastSeq) return session;
+  const start: Session = { ...session, status: 'running', lastSeq: batch.seq, lastSeenAt: now };
+  return batch.samples.reduce(
+    (state, sample) => (isActive(state) ? applySample(state, sample) : state),
+    start,
+  );
+}
+
+/** Ends a session whose device has gone silent for too long. */
+export function applySilence(session: Session, now: number, limits: SilenceLimits): Session {
+  const silentMs = now - session.lastSeenAt;
+  if (session.status === 'paid' && silentMs > limits.pickupMs) {
+    return endSession(session, 'never-started');
+  }
+  if (session.status === 'running' && silentMs > limits.heartbeatMs) {
+    return endSession(session, 'device-lost');
+  }
+  return session;
+}

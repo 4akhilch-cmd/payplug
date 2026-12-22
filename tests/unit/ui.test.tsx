@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/App';
+import { createBrowserDemo, createConnectedDemo } from '../../src/device/create-demo';
+import { collectPayment } from '../../src/lib/checkout';
+import type { Backend } from '../../src/service/backend';
+import { createWorld, JAM } from './helpers';
+
+/** Lets `ms` pass, including Web Crypto work that fake timers can't see. */
+async function pass(ms: number): Promise<void> {
+  for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+    });
+  }
+}
+
+/** Ticks until the text shows up. */
+async function passUntil(text: string | RegExp): Promise<void> {
+  for (let i = 0; i < 100 && screen.queryAllByText(text).length === 0; i += 1) await pass(400);
+  expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+}
+
+const click = (name: string | RegExp): void => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('App with the in-page washer', () => {
+  it('guided demo ends in a ₹4.00 refund, and the ledger shows tampering', async () => {
+    render(<App setup={createBrowserDemo()} />);
+    expect(screen.getByText('No washes settled yet.')).toBeTruthy();
+    click('Watch a wash get cut short');
+    await passUntil('Washing');
+    expect(screen.getByRole('button', { name: 'Machine in use' })).toHaveProperty('disabled', true);
+    await passUntil('Every entry checks out.');
+    const phone = screen.getByLabelText("Resident's phone");
+    expect(within(phone).getByText('₹4.00')).toBeTruthy();
+    expect(within(phone).getByText('32 of 40 min')).toBeTruthy();
+    click('Secretly edit the first refund');
+    await passUntil(/Tampering found at entry 1/);
+  });
+
+  it('lets a visitor break the wash in every way', async () => {
+    render(<App setup={createBrowserDemo()} />);
+    click('Hack a free wash');
+    await passUntil(/Forged unlock rejected/);
+    click(/^Pay ₹20/);
+    await passUntil('Motor running');
+    click('Pay twice');
+    await passUntil(/Someone else paid/);
+    click('Cut the power');
+    await passUntil('Power cut');
+    click('Restore power');
+    await passUntil('Motor running');
+    click('Jam the motor');
+    await passUntil('Motor jammed');
+    await passUntil(/^Settled/);
+    click(/^Pay ₹20/);
+    await passUntil('Motor running');
+    click('Pull the plug');
+    await passUntil('Machine stopped early');
+  });
+});
+
+describe('App with a separate ESP32', () => {
+  it('shows the wash from the server and no simulated washer', async () => {
+    const world = createWorld();
+    const answers: Record<string, () => Promise<unknown>> = {
+      orders: () => world.backend.createOrder('WASHER-01'),
+      ledger: () => world.backend.getLedger(),
+    };
+    const fetchFn = async (path: string, init?: RequestInit): Promise<Response> => {
+      const name = path.replace('/api/', '').split('?')[0] ?? '';
+      const body = init ? (JSON.parse(init.body as string) as never) : null;
+      if (name === 'simulate-payment') {
+        return Response.json(
+          await world.backend.simulatePayment((body as unknown as { orderId: string }).orderId),
+        );
+      }
+      if (name === 'confirm') return Response.json(await world.backend.confirmPayment(body!));
+      if (name === 'session') {
+        return Response.json(await world.backend.getSession(path.split('=')[1] ?? ''));
+      }
+      return Response.json(await answers[name]?.());
+    };
+    const setup = createConnectedDemo('WASHER-01', fetchFn);
+    render(<App setup={setup} />);
+    await pass(500);
+    expect(screen.queryByRole('group', { name: 'Break the wash' })).toBeNull();
+    expect(screen.getByText(/ESP32 running our firmware/)).toBeTruthy();
+    click(/^Pay ₹20/);
+    await passUntil(/Unlocking/);
+    await world.report(setup.demo.getSnapshot().session!, 1, [2000, 0, JAM]);
+    await passUntil('Motor jammed');
+  });
+
+  it('shows an error when the server is down', async () => {
+    const fetchFn = (): Promise<Response> => Promise.reject(new Error('Server is offline'));
+    render(<App setup={createConnectedDemo('WASHER-01', fetchFn)} />);
+    click(/^Pay ₹20/);
+    await passUntil('Server is offline');
+    expect(screen.getByRole('alert').textContent).toBe('Server is offline');
+  });
+});
+
+describe('Razorpay checkout', () => {
+  const order = {
+    sessionId: 's',
+    orderId: 'order_1',
+    amountPaise: 2000,
+    gateway: 'razorpay',
+    keyId: 'rzp_test_a',
+  } as const;
+  const scope = window as unknown as Record<string, unknown>;
+  const pay = (): Promise<unknown> => collectPayment({} as Backend, order);
+
+  afterEach(() => {
+    delete scope['Razorpay'];
+    document.head.replaceChildren();
+  });
+
+  /** Installs a fake Razorpay that calls back as soon as it opens. */
+  const install = (finish: 'pays' | 'cancels'): void => {
+    scope['Razorpay'] = class {
+      private readonly options: {
+        handler: (result: object) => void;
+        modal: { ondismiss: () => void };
+      };
+      constructor(options: never) {
+        this.options = options;
+      }
+      open(): void {
+        if (finish === 'cancels') this.options.modal.ondismiss();
+        else {
+          this.options.handler({ razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' });
+        }
+      }
+    };
+  };
+
+  it('loads the script once and returns the signed result', async () => {
+    const result = pay();
+    install('pays');
+    document.querySelector('script')?.dispatchEvent(new Event('load'));
+    const proof = { orderId: 'order_1', paymentId: 'pay_1', signature: 'sig' };
+    expect(await result).toEqual(proof);
+    expect(await pay()).toEqual(proof);
+    expect(document.querySelectorAll('script')).toHaveLength(1);
+  });
+
+  it('reports a cancelled payment and a script that fails to load', async () => {
+    install('cancels');
+    await expect(pay()).rejects.toThrow('cancelled');
+    for (const event of ['error', 'load']) {
+      delete scope['Razorpay'];
+      document.head.replaceChildren();
+      const result = pay();
+      document.querySelector('script')?.dispatchEvent(new Event(event));
+      await expect(result).rejects.toThrow('could not load');
+    }
+  });
+});

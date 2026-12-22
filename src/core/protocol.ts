@@ -1,0 +1,76 @@
+/**
+ * @module core/protocol
+ * Messages between the server and a PayPlug device, and exactly which bytes
+ * each side signs. `firmware/payplug.ino` implements the same strings.
+ */
+import { hmacHex, verifyHmac } from './crypto';
+
+/** Permission to run, bound to one device challenge so it can't be replayed. */
+export interface Unlock {
+  readonly sessionId: string;
+  readonly minutes: number;
+  /** First report number the server will accept (above 1 after a power blip). */
+  readonly fromSeq: number;
+  readonly signature: string;
+}
+
+/** Which device an unlock is for and the random challenge it sent. */
+export interface Challenge {
+  readonly machineId: string;
+  readonly nonce: string;
+}
+
+/** A batch of current readings, one per wash minute, in milliamps. */
+export interface DeviceReport {
+  readonly machineId: string;
+  readonly sessionId: string;
+  readonly seq: number;
+  readonly samples: readonly number[];
+  readonly signature: string;
+}
+
+/** The exact text signed for an unlock. */
+function unlockText(challenge: Challenge, unlock: Omit<Unlock, 'signature'>): string {
+  return [
+    'unlock',
+    challenge.machineId,
+    challenge.nonce,
+    unlock.sessionId,
+    unlock.minutes,
+    unlock.fromSeq,
+  ].join('|');
+}
+
+/** The exact text signed for a report. */
+function reportText(report: Omit<DeviceReport, 'signature'>): string {
+  return ['report', report.machineId, report.sessionId, report.seq, report.samples.join(',')].join(
+    '|',
+  );
+}
+
+/** Signs an unlock for one device challenge. */
+export async function signUnlock(
+  key: string,
+  challenge: Challenge,
+  unlock: Omit<Unlock, 'signature'>,
+): Promise<Unlock> {
+  return { ...unlock, signature: await hmacHex(key, unlockText(challenge, unlock)) };
+}
+
+/** True when the unlock was signed for this device and this challenge. */
+export function verifyUnlock(key: string, challenge: Challenge, unlock: Unlock): Promise<boolean> {
+  return verifyHmac(key, unlockText(challenge, unlock), unlock.signature);
+}
+
+/** Signs a batch of readings. */
+export async function signReport(
+  key: string,
+  report: Omit<DeviceReport, 'signature'>,
+): Promise<DeviceReport> {
+  return { ...report, signature: await hmacHex(key, reportText(report)) };
+}
+
+/** True when the readings came from the device that holds `key`. */
+export function verifyReport(key: string, report: DeviceReport): Promise<boolean> {
+  return verifyHmac(key, reportText(report), report.signature);
+}

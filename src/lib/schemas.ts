@@ -1,36 +1,35 @@
 /**
  * @module lib/schemas
- * Shared response types and zod schemas for the API.
+ * Strict shapes for everything that reaches the API from outside.
  */
-import { Type, type Schema } from '@google/genai';
 import { z } from 'zod';
-import { API } from '../config';
+import { WASH } from '../config';
 
-/** Whether a response came from Gemini or the deterministic fallback. */
-export type ResponseSource = 'ai' | 'fallback';
+const MAX_MILLIAMPS = 100_000;
 
-/** Request body for `/api/ask`. Unknown fields are rejected. */
-export const AskRequestSchema = z.strictObject({
-  question: z.string().trim().min(1).max(API.maxUserInputChars),
+const id = z.string().regex(/^[A-Za-z0-9_-]{4,64}$/);
+const signature = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** Body of `POST /api/orders`. */
+export const orderSchema = z.strictObject({ machineId: id });
+
+/** Body of `POST /api/simulate-payment`. */
+export const simulateSchema = z.strictObject({ orderId: id });
+
+/** Body of `POST /api/confirm`. */
+export const proofSchema = z.strictObject({ orderId: id, paymentId: id, signature });
+
+/** Body of `POST /api/poll`. */
+export const challengeSchema = z.strictObject({ machineId: id, nonce: id });
+
+/** Body of `POST /api/report`. */
+export const reportSchema = z.strictObject({
+  machineId: id,
+  sessionId: id,
+  seq: z.int().positive(),
+  samples: z.array(z.int().min(0).max(MAX_MILLIAMPS)).min(1).max(WASH.minutes),
+  signature,
 });
 
-/** Parsed `/api/ask` request. */
-export type AskRequest = z.infer<typeof AskRequestSchema>;
-
-/** Schema the model's JSON answer must match. */
-export const AskModelOutputSchema = z.strictObject({
-  answer: z.string().min(1),
-});
-
-/** `/api/ask` response. */
-export interface AskResponse {
-  readonly source: ResponseSource;
-  readonly answer: string;
-}
-
-/** Gemini response schema matching {@link AskModelOutputSchema}. */
-export const ASK_GEMINI_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  required: ['answer'],
-  properties: { answer: { type: Type.STRING } },
-};
+/** Query of `GET /api/session`. */
+export const sessionQuerySchema = z.object({ id });

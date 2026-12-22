@@ -1,0 +1,205 @@
+/**
+ * @module device/twin
+ * A washing machine with a PayPlug box, simulated in the browser. It speaks the
+ * same signed protocol as the ESP32 firmware and decides nothing about money.
+ */
+import { METER, TWIN } from '../config';
+import { signReport, verifyUnlock, type Unlock } from '../core/protocol';
+import type { DeviceLink } from '../service/backend';
+
+/** What the simulated machine looks like right now. */
+export interface TwinState {
+  readonly hasPower: boolean;
+  readonly isPluggedIn: boolean;
+  readonly isJammed: boolean;
+  readonly isRelayOn: boolean;
+  readonly milliamps: number;
+  /** Readings since the relay last closed. */
+  readonly trace: readonly number[];
+}
+
+/** One line in the activity log. */
+export interface TwinEvent {
+  readonly tone: 'info' | 'good' | 'bad';
+  readonly text: string;
+}
+
+/** What the twin needs from outside. */
+export interface TwinOptions {
+  readonly machineId: string;
+  readonly deviceKey: string;
+  readonly link: DeviceLink;
+  readonly newNonce: () => string;
+  readonly random: () => number;
+  readonly onEvent: (event: TwinEvent) => void;
+}
+
+/** The job the box is running. */
+interface Job {
+  readonly unlock: Unlock;
+  readonly seq: number;
+  readonly delivered: number;
+  readonly unsent: readonly number[];
+}
+
+const HEALTHY: TwinState = {
+  hasPower: true,
+  isPluggedIn: true,
+  isJammed: false,
+  isRelayOn: false,
+  milliamps: 0,
+  trace: [],
+};
+
+/** Simulated washer plus PayPlug box. Call {@link WasherTwin.tick} once per wash minute. */
+export class WasherTwin {
+  private current = HEALTHY;
+  private job: Job | null = null;
+  private lastUnlock: Unlock | null = null;
+  private nonce: string;
+  private ticks = 0;
+  private readonly options: TwinOptions;
+
+  /** @param options See {@link TwinOptions}. */
+  constructor(options: TwinOptions) {
+    this.options = options;
+    this.nonce = options.newNonce();
+  }
+
+  /** Latest picture of the machine. */
+  get state(): TwinState {
+    return this.current;
+  }
+
+  /** Advances the machine by one wash minute. */
+  async tick(): Promise<void> {
+    if (!this.current.hasPower) return;
+    this.ticks += 1;
+    if (this.job) await this.runMinute(this.job);
+    else if (this.ticks % TWIN.pollEveryTicks === 0) await this.askForUnlock();
+  }
+
+  /** Someone pulls the washer's plug out of the PayPlug box. */
+  unplug(): void {
+    this.update({ isPluggedIn: false });
+    this.log('bad', 'Machine unplugged. The box still has power and sees the current drop.');
+  }
+
+  /** The motor seizes and draws far too much current. */
+  jam(): void {
+    this.update({ isJammed: true });
+    this.log('bad', 'Motor jammed. Current is shooting up.');
+  }
+
+  /** Mains power goes: machine and box both die, and the box forgets its job. */
+  cutPower(): void {
+    this.job = null;
+    this.update({ hasPower: false, isRelayOn: false, milliamps: 0 });
+    this.log('bad', 'Power cut. The box is offline.');
+  }
+
+  /** Mains power returns; the box boots with a new challenge. */
+  restorePower(): void {
+    this.nonce = this.options.newNonce();
+    this.update({ hasPower: true });
+    this.log('info', 'Power is back. The box asks the server where it left off.');
+  }
+
+  /** Puts the machine back in working order. */
+  repair(): void {
+    this.job = null;
+    this.nonce = this.options.newNonce();
+    this.current = HEALTHY;
+  }
+
+  /** An attacker sends the box a made-up unlock, then replays a real old one. */
+  async attack(): Promise<void> {
+    const forged: Unlock = {
+      sessionId: 'free-wash',
+      minutes: 40,
+      fromSeq: 1,
+      signature: 'f'.repeat(64),
+    };
+    await this.receiveHostile(forged, 'Forged unlock');
+    if (this.lastUnlock) await this.receiveHostile(this.lastUnlock, 'Replayed old unlock');
+  }
+
+  /** Checks a hostile unlock exactly like a genuine one. */
+  private async receiveHostile(unlock: Unlock, name: string): Promise<void> {
+    const isAccepted = await this.accept(unlock);
+    if (!isAccepted)
+      this.log('good', `${name} rejected: the signature doesn't fit this challenge.`);
+  }
+
+  /** Starts a job if the unlock was signed for the current challenge. */
+  private async accept(unlock: Unlock): Promise<boolean> {
+    const { deviceKey, machineId, newNonce } = this.options;
+    if (!(await verifyUnlock(deviceKey, { machineId, nonce: this.nonce }, unlock))) return false;
+    this.nonce = newNonce();
+    this.lastUnlock = unlock;
+    this.job = { unlock, seq: unlock.fromSeq, delivered: 0, unsent: [] };
+    this.update({ isRelayOn: true, trace: [] });
+    this.log('good', `Unlock signature checked. Relay on for ${String(unlock.minutes)} min.`);
+    return true;
+  }
+
+  private async askForUnlock(): Promise<void> {
+    const { link, machineId } = this.options;
+    const { unlock } = await link.poll({ machineId, nonce: this.nonce });
+    if (unlock) await this.accept(unlock);
+  }
+
+  /** Reads the current sensor for one minute and reports when a batch is ready. */
+  private async runMinute(job: Job): Promise<void> {
+    const milliamps = this.readCurrent();
+    this.update({ milliamps, trace: [...this.current.trace, milliamps] });
+    const isOverload = milliamps >= METER.overloadMilliamps;
+    const isRunning = milliamps >= METER.runMinMilliamps && !isOverload;
+    const next: Job = {
+      ...job,
+      delivered: job.delivered + Number(isRunning),
+      unsent: [...job.unsent, milliamps],
+    };
+    this.job = next;
+    if (isOverload) this.stop('bad', 'Overload: the box cut the relay by itself.');
+    const isDone = next.delivered >= job.unlock.minutes;
+    if (isDone || isOverload || next.unsent.length >= TWIN.batchSize) await this.send(next);
+  }
+
+  /** Signs and sends the unsent readings, and obeys the server's answer. */
+  private async send(job: Job): Promise<void> {
+    const { deviceKey, link, machineId } = this.options;
+    const report = await signReport(deviceKey, {
+      machineId,
+      sessionId: job.unlock.sessionId,
+      seq: job.seq,
+      samples: job.unsent,
+    });
+    const { run } = await link.report(report);
+    if (this.job !== job) return;
+    this.job = run ? { ...job, seq: job.seq + 1, unsent: [] } : null;
+    if (!run) this.stop('info', 'Wash over. Relay off.');
+  }
+
+  private stop(tone: TwinEvent['tone'], text: string): void {
+    if (!this.current.isRelayOn) return;
+    this.update({ isRelayOn: false, milliamps: 0 });
+    this.log(tone, text);
+  }
+
+  /** Simulated ACS712 reading in milliamps. */
+  private readCurrent(): number {
+    if (!this.current.isPluggedIn) return 0;
+    if (this.current.isJammed) return TWIN.jamMilliamps;
+    const wave = Math.sin(this.current.trace.length / 2) * TWIN.swingMilliamps;
+    return Math.round(TWIN.baseMilliamps + wave + this.options.random() * TWIN.noiseMilliamps);
+  }
+
+  private update(change: Partial<TwinState>): void {
+    this.current = { ...this.current, ...change };
+  }
+
+  private log(tone: TwinEvent['tone'], text: string): void {
+    this.options.onEvent({ tone, text });
+  }
+}

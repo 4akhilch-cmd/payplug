@@ -1,41 +1,30 @@
 /**
  * @module lib/api-client
- * Browser-side client for the serverless API. The only place the UI talks to
- * the network, so components and hooks stay easy to test.
+ * {@link Backend} over HTTP. The only place the screens touch the network.
  */
-import type { AskResponse } from './schemas';
+import type { Backend } from '../service/backend';
+import type { FetchLike } from './fetch-like';
 
-/** Minimal `fetch` signature, injectable in tests. */
-export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
-
-/** Thrown when the API answers with a non-2xx status. */
-export class ApiError extends Error {
-  /** HTTP status returned by the API. */
-  readonly status: number;
-
-  /** @param status HTTP status returned by the API. */
-  constructor(status: number) {
-    super(`HTTP ${String(status)}`);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
-
-/**
- * Posts a question to `/api/ask` and returns the parsed answer.
- * @param question The user's question (validated again on the server).
- * @param fetchFn Fetch implementation; defaults to the browser's `fetch`.
- * @returns The answer and whether it came from the AI or the fallback.
- */
-export async function askQuestion(
-  question: string,
-  fetchFn: FetchLike = (input, init) => fetch(input, init),
-): Promise<AskResponse> {
-  const res = await fetchFn('/api/ask', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question }),
-  });
-  if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as AskResponse;
+/** Reaches the PayPlug server through `/api`. */
+export function createApiBackend(fetchFn: FetchLike): Backend {
+  const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+    const response = await fetchFn(`/api/${path}`, init);
+    if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+    return (await response.json()) as T;
+  };
+  const send = <T>(path: string, body: unknown): Promise<T> =>
+    request<T>(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  return {
+    createOrder: (machineId) => send('orders', { machineId }),
+    simulatePayment: (orderId) => send('simulate-payment', { orderId }),
+    confirmPayment: (proof) => send('confirm', proof),
+    getSession: (id) => request(`session?id=${encodeURIComponent(id)}`),
+    getLedger: () => request('ledger'),
+    poll: (challenge) => send('poll', challenge),
+    report: (report) => send('report', report),
+  };
 }

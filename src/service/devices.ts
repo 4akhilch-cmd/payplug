@@ -1,0 +1,57 @@
+/**
+ * @module service/devices
+ * The two calls a PayPlug box makes: ask for an unlock and report current.
+ */
+import { applyReadings, isActive } from '../core/session';
+import {
+  signUnlock,
+  verifyReport,
+  type Challenge,
+  type DeviceReport,
+  type Unlock,
+} from '../core/protocol';
+import { ServiceError, type ServiceDeps } from './ports';
+import { findActive, loadSession, refreshLocked, saveAndSettle, withMachine } from './sessions';
+
+/** Answer to a device asking whether it may run. */
+export interface PollReply {
+  readonly unlock: Unlock | null;
+}
+
+/** Answer to a current report: whether to keep the relay on. */
+export interface ReportReply {
+  readonly run: boolean;
+  readonly deliveredMinutes: number;
+}
+
+/** Signs an unlock for the paid wash on this machine, if there is one. */
+export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promise<PollReply> {
+  const session = await withMachine(deps, challenge.machineId, () =>
+    findActive(deps, challenge.machineId),
+  );
+  if (session === null) return { unlock: null };
+  const unlock = await signUnlock(deps.deviceKey, challenge, {
+    sessionId: session.id,
+    minutes: session.boughtMinutes - session.deliveredMinutes,
+    fromSeq: session.lastSeq + 1,
+  });
+  return { unlock };
+}
+
+/** Counts a signed batch of readings and settles the wash if it is over. */
+export async function reportReadings(
+  deps: ServiceDeps,
+  report: DeviceReport,
+): Promise<ReportReply> {
+  if (!(await verifyReport(deps.deviceKey, report))) {
+    throw new ServiceError(401, 'Report signature is not valid.');
+  }
+  return withMachine(deps, report.machineId, async () => {
+    const { machineId } = await loadSession(deps, report.sessionId);
+    if (machineId !== report.machineId) throw new ServiceError(403, 'Wrong machine.');
+    const current = await refreshLocked(deps, report.sessionId);
+    const updated = applyReadings(current, report, deps.now());
+    const saved = updated === current ? current : await saveAndSettle(deps, updated);
+    return { run: isActive(saved), deliveredMinutes: saved.deliveredMinutes };
+  });
+}
