@@ -37,20 +37,32 @@ Every price below was read directly from the linked Indian retail product page o
 
 ### Production washer upgrade (for a real 230 V AC hostel washing machine)
 
-| Upgrade                                                                                   | Price (INR) | Source (checked 22 Dec 2026)                                                                                                              |
-| ----------------------------------------------------------------------------------------- | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 25A 2-Pole 2NO 220/230 V AC Modular Contactor (Chint NCH8-25/20, fail-safe normally open) |        ₹827 | [Moglix](https://www.moglix.com/chint-nch8-25-20-25a-2p-2no-220-230v-modular-contactor-256235/mp/msnm9xyvjw2mkj)                          |
-| IP65 Waterproof Enclosure (upgrade over ₹143 indoor box; +₹315 delta)                     |        ₹458 | [Quartz Components](https://quartzcomponents.com/products/plastic-enclosure-90x90x60-mm-for-adapters-led-drivers-general-purpose-housing) |
-| **Honest single-unit retail total (production, no OLED)**                                 |  **₹2,068** | Core (₹926) − ₹143 box + ₹458 IP65 box + ₹827 contactor                                                                                   |
-| **Honest single-unit retail total (production, with OLED)**                               |  **₹2,212** | Plus ₹144 OLED (excluding shipping, wiring, MOV/snubber, and a larger DIN-rail IP65 box if needed)                                        |
+| Upgrade                                                                                                                                                       |         Price (INR) | Source (checked 22 Dec 2026)                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------: | ---------------------------------------------------------------------------------------------------------------- |
+| 25A 2-Pole 2NO 220/230 V AC Modular Contactor (Chint NCH8-25/20, fail-safe normally open)                                                                     |                ₹827 | [Moglix](https://www.moglix.com/chint-nch8-25-20-25a-2p-2no-220-230v-modular-contactor-256235/mp/msnm9xyvjw2mkj) |
+| Larger IP65 DIN-rail distribution enclosure (approx. 200 × 150 × 100 mm; needed to fit contactor + ESP32 + HLK-PM01 + terminal block with ≥ 6.4 mm clearance) | Price not confirmed | A 90 × 90 × 60 mm box (₹458) is physically too small; larger IP65 DIN box not priced here                        |
+| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, no OLED)**                                                                   |          **₹1,610** | Core (₹926) − ₹143 small box + ₹827 contactor (+ larger IP65 DIN box, shipping, MOV/snubber)                     |
+| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, with OLED)**                                                                 |          **₹1,754** | Plus ₹144 OLED; adding a ~₹500–₹800 IP65 DIN enclosure puts total around **₹2,250–₹2,550**                       |
 
 ### Honest comparison with the Round 1 ₹750 figure
 
 The Round 1 deck (`docs/round1/PayPlug_Baloon_R1.pdf`, slide 8) estimated **₹750** per box. That number is **too low for single-unit retail**:
 
 - Even for the 7-item bench build (the Round 1 deck's 5 line items with the enclosure, terminal block, and fuse holder priced separately), current retail prices total **₹926** (₹176 above ₹750) because the HLK-PM01 retails at ₹225 rather than ₹120 and the enclosure + terminal block + fuse holder total ₹200 rather than ₹110.
-- For a **real washing machine**, adding the required 25 A 2NO contactor (₹827) and IP65 housing brings a single retail unit to **₹2,068–₹2,212**.
+- For a **real washing machine**, adding the required 25 A 2NO contactor (₹827) brings the priced parts to **₹1,610–₹1,754**, plus a larger IP65 DIN-rail enclosure (price not confirmed; typically ₹500–₹800).
 - Reaching ~₹750–₹1,000 per unit requires batch manufacturing (100+ units) with a bare ESP32-WROOM-32 module on a custom PCB instead of off-the-shelf breakout modules.
+
+## Money per wash (unit economics, assumptions labelled)
+
+| Item                                               |            Amount (on a ₹20.00 wash) | Basis / source                                                                                                                                                        |
+| -------------------------------------------------- | -----------------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resident pays                                      |                               ₹20.00 | Demo wash price (`src/config.ts`)                                                                                                                                     |
+| Razorpay standard platform fee (2%)                |                               −₹0.40 | [Razorpay Pricing](https://razorpay.com/pricing/) (2% standard plan; bank UPI MDR is 0%, gateway platform fee applies unless negotiated)                              |
+| GST on gateway fee (18% of ₹0.40)                  |                               −₹0.07 | Indian GST on platform fee (non-refundable on normal refunds)                                                                                                         |
+| Normal refund fee (if cut short)                   |                                ₹0.00 | [Razorpay Refunds](https://razorpay.com/docs/payments/refunds/) (5–7 working days to source VPA; original ₹0.47 fee not reversed; Instant Refunds carry an extra fee) |
+| **Owner net on a full 40-min wash**                |                           **₹19.53** | ₹20.00 − ₹0.47                                                                                                                                                        |
+| **Owner net if stopped at min 32 (₹4 refund)**     |                           **₹15.53** | ₹16.00 kept − ₹0.47 original fee                                                                                                                                      |
+| **Estimated payback for a ~₹2,400 production box** | **~1 month gross / ~2–3 months net** | Assumption: 6 washes/day × 30 days = 180 washes/mo (~₹3,515 gross; ~₹1,000–₹1,500 net after electricity/water/maintenance)                                            |
 
 ## Relay and current-sensor ratings vs a real washing machine
 
@@ -73,6 +85,12 @@ What this means for each part:
 - **Fail-safe open:** Always use a **Normally Open (NO)** contactor so a power cut, firmware crash, or blown supply leaves the washer disconnected.
 - **Wet environment:** Laundry rooms are damp; use an IP65 double-insulated enclosure with strain-relief cable glands and never switch Protective Earth (`PE`).
 
+## Limits software cannot solve (physical abuse and installation)
+
+- **What current sensing catches:** An unplugged machine (0 A), a stalled/jammed motor (> 6 A on a washer), or a heavy resistive swap like a 1.5–2 kW electric kettle / immersion rod (~6.5–9 A on 230 V AC, tripped by the 6 A washer overload limit).
+- **What current sensing does NOT catch:** A moderate resistive load inside the washer's normal 0.5–6 A window (for example, a 600 W heater drawing ~2.6 A), someone unplugging another resident's machine out of malice, or a user/owner physically bypassing the box to plug straight into the wall socket.
+- **What a real installation requires:** Hard-wiring the machine directly into a locked, tamper-evident IP65 DIN-rail enclosure (no exposed socket between the box and the washer), installation by a licensed electrician, BIS/ISI-approved contactor/MCB/30 mA RCCB, and calibrated AC RMS firmware tested on the actual machine model.
+
 ## Running 1,000 machines: what changes (with arithmetic)
 
 The prototype works for a handful of machines on Vercel + Upstash. At **1,000 machines**, three things must change:
@@ -90,11 +108,10 @@ The prototype works for a handful of machines on Vercel + Upstash. At **1,000 ma
   - Active reports (1 batch every 4 real wash minutes = 240 s): even if **all 1,000 machines** run at once, `1,000 / 240 = 4.17 reports/s`. At a realistic 25% peak concurrency, **1.04 reports/s**.
   - Bandwidth at 6 washes/machine/day (6,000 washes/day × 10 reports × ~250 B): **15 MB/day** (~0.45 GB/month).
 
-### 2. Per-device keys and real TLS verification
+### 2. Per-device keys and TLS verification
 
-- The prototype shares one `DEVICE_KEY` across all machines and calls `tls.setInsecure()` in `firmware/sketch.ino`.
-- At 1,000 machines, one compromised unit would let an attacker forge reports for the other 999.
-- Production gives each `machineId` its own 256-bit random HMAC key provisioned into encrypted ESP32 NVS at factory flashing, stored encrypted at rest server-side, with per-device revocation and root-CA certificate pinning enabled in `WiFiClientSecure`.
+- The code already derives a unique key per machine (`HMAC-SHA256(DEVICE_KEY, machineId)` via `npm run provision -- --machine <id>`) and `firmware/sketch.ino` pins the root CA bundle (`GTS Root R1`, `GTS Root R4`, `ISRG Root X1`) instead of calling `setInsecure()`.
+- At 1,000 machines, production adds ESP32 NVS flash encryption at factory provisioning, per-device key revocation/rotation in the database (without rotating the master key), and OTA updates for root CA bundle refreshes.
 
 ### 3. Storage: append-only SQL ledger instead of full-list Redis reads
 

@@ -2,11 +2,17 @@
 
 **Pay for the wash, not the button press.**
 
-PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel washing machine. It measures the motor while the machine runs. If the wash is cut short, the resident automatically gets back the money for the minutes they didn't get.
+PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel washing machine, dryer, or two-wheeler charger. It measures current while the machine runs. If a cycle is cut short, it triggers an automatic pro-rata refund for the undelivered minutes (normal Razorpay UPI refunds take 5–7 working days to reach the source VPA; refunds under ₹1 cannot be sent because Razorpay's minimum is ₹1).
 
 - **Live demo:** https://payplug-baloon.vercel.app (no login; press "Watch a wash get cut short")
 - **Demo video:** VIDEO_URL
 - **ESP32 simulation:** https://wokwi.com/projects/484127084479303681
+
+### Three-minute path for a judge
+
+1. **In-page guided demo (~25 s):** Open `https://payplug-baloon.vercel.app` and press **Watch a wash get cut short**. You will see a ₹20 / 40-min wash unplug at minute 32 and settle with a **₹4.00 refund** and a ledger receipt (`Ledger #1 · …`).
+2. **Separate box process on a dryer (~90 s):** Run `npm run device -- --server https://payplug-baloon.vercel.app --machine DRYER-01 --pull-at 15`, then open `https://payplug-baloon.vercel.app/?machine=DRYER-01` (or scan its QR code) and press **Pay ₹30.00 by UPI**. The separate Node process verifies the signed unlock, reports ~4.2 A drying current, unplugs at minute 15 of 30, and settles a **₹15.00 refund**.
+3. **Tamper check (~15 s):** Back on the home page, scroll to **The owner's ledger** and press **Secretly edit the first refund**. Entry 1's refund drops by ₹1.00 and the red banner flags **Tampering found at entry 1**.
 
 ![PayPlug running a wash](docs/screenshot.png)
 
@@ -28,14 +34,22 @@ A resident pays ₹20 for a 40-minute wash. Someone pulls the plug after 32 minu
 
 It handles these cases, and you can trigger each one in the demo:
 
-| What goes wrong           | What PayPlug does                                                |
-| ------------------------- | ---------------------------------------------------------------- |
-| Machine is unplugged      | Stops after 5 idle minutes and refunds the undelivered part      |
-| Motor jams                | The box cuts the relay itself, then the server refunds the rest  |
-| Power cut                 | Server settles on the last proven minute; short cuts resume      |
-| Two people pay            | The second payment is refunded in full                           |
-| Forged or replayed unlock | The box rejects it, because it doesn't fit its current challenge |
-| Owner edits an old refund | The ledger check names the edited entry                          |
+| What goes wrong           | What PayPlug does                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Machine is unplugged      | Waits out allowed soak/fill pauses (12 min washer, 3 min dryer, 10 min charger); if it does not resume, refunds the undelivered share |
+| Motor jams                | The box cuts the relay itself (hard 16 A ceiling + per-machine limit), then the server refunds the rest                               |
+| Power cut                 | Server settles on the last proven batch after 15 s silence; only very short blips (< ~5–10 s including ESP32 reboot) resume           |
+| Two people pay            | The second payment is refunded in full                                                                                                |
+| Forged or replayed unlock | The box rejects it, because it doesn't fit its current challenge or per-box key                                                       |
+| Owner edits an old refund | The ledger check names the edited entry; `GET /api/receipt?id=` catches a full rewrite against any saved receipt                      |
+
+## How this compares
+
+| Existing approach                                                                                                                                        | What it does (from published pages)                                                                                                | What PayPlug adds                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Static UPI QR ([Open Charge Alliance, "OCPP & UPI mobile payments", Nov 2025](https://openchargealliance.org/))                                          | Prepaid static QR cannot automatically refund if a session fails or is only partly used; a provider API is needed for refunds      | Uses a provider API + automatic pro-rata refund from measured load                                                  |
+| Smart EV charger platforms ([Bolt.Earth refund policy](https://bolt.earth/))                                                                             | Refunds eligible EV charging sessions when device faults or usage adjustments apply on smart networked chargers                    | Brings socket-level proof and refunds to ordinary machines that have no electronics or OCPP controller of their own |
+| DIY ESP32 + UPI relay projects ([Hackaday 205657](https://hackaday.io/project/205657), Hackster "ESP32 UPI payment terminal", GitHub `noriutsugi/Swirl`) | Switches a relay or dispenser on after UPI payment verification; we found no mention of delivery sensing or refunds on their pages | Adds signed current metering, soak-aware stop detection, pro-rata refunds, and a hash-chained ledger                |
 
 ## How it works
 
@@ -71,7 +85,7 @@ The box never decides about money. It sends raw readings, and the server counts 
 | Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                                                                                                                                                                                                                                                  |
 | Washer on the demo page                   | Simulated in the browser                                                                                                                                                                                                                                                                                                                                           |
 | ESP32                                     | Real firmware, verified in the Wokwi simulator against `https://payplug-baloon.vercel.app` (22 Dec 2026, using the earlier wire layout with the same electrical connections: ₹20 simulated payment, unlocked, 16 of 40 min counted at 1955 mA, slider moved to 0, settled as `machine-stopped`, box locked). Wokwi is a simulator; no physical board has been used |
-| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                                                                                                                                                                                                                                                  |
+| Current sensor                            | Wokwi has no ACS712, so a slide potentiometer stands in for it (`#define USE_WOKWI_SLIDER 1`). A 50 Hz AC RMS sampling path is written in `firmware/sketch.ino` and tested against sine waves in `src/core/rms.ts`, but has never run on physical hardware                                                                                                         |
 | Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                                                                                                                                                                                                                                                  |
 | Storage on the live demo                  | Persistent Upstash Redis (free tier, Mumbai, `KV_REST_API_*`); `/api/health` shows `persistent: true`. Local keyless runs fall back to in-memory storage                                                                                                                                                                                                           |
 | Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                                                                                                                                                                                                                                                     |
