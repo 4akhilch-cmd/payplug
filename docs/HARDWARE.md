@@ -37,19 +37,19 @@ Every price below was read directly from the linked Indian retail product page o
 
 ### Production washer upgrade (for a real 230 V AC hostel washing machine)
 
-| Upgrade                                                                                          | Price (INR) | Source (checked 22 Dec 2026)                                                                                                              |
-| ------------------------------------------------------------------------------------------------ | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 25A 2-Pole 230 V AC Modular Contactor (Chint NCH8-25 series; use 2NO variant for fail-safe open) |        ₹588 | [Moglix](https://www.moglix.com/chint-nch8-25-02-25a-2p-2nc-220-230v-modular-contactor-256239/mp/msnq94pdqgrek0)                          |
-| IP65 Waterproof Enclosure (upgrade over ₹143 indoor box; +₹315 delta)                            |        ₹458 | [Quartz Components](https://quartzcomponents.com/products/plastic-enclosure-90x90x60-mm-for-adapters-led-drivers-general-purpose-housing) |
-| **Honest single-unit retail total (production, no OLED)**                                        |  **₹1,829** | Core (₹926) − ₹143 box + ₹458 IP65 box + ₹588 contactor                                                                                   |
-| **Honest single-unit retail total (production, with OLED)**                                      |  **₹1,973** | Plus ₹144 OLED (excluding shipping, wiring, MOV/snubber, and a larger DIN-rail IP65 box if needed)                                        |
+| Upgrade                                                                                   | Price (INR) | Source (checked 22 Dec 2026)                                                                                                              |
+| ----------------------------------------------------------------------------------------- | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 25A 2-Pole 2NO 220/230 V AC Modular Contactor (Chint NCH8-25/20, fail-safe normally open) |        ₹827 | [Moglix](https://www.moglix.com/chint-nch8-25-20-25a-2p-2no-220-230v-modular-contactor-256235/mp/msnm9xyvjw2mkj)                          |
+| IP65 Waterproof Enclosure (upgrade over ₹143 indoor box; +₹315 delta)                     |        ₹458 | [Quartz Components](https://quartzcomponents.com/products/plastic-enclosure-90x90x60-mm-for-adapters-led-drivers-general-purpose-housing) |
+| **Honest single-unit retail total (production, no OLED)**                                 |  **₹2,068** | Core (₹926) − ₹143 box + ₹458 IP65 box + ₹827 contactor                                                                                   |
+| **Honest single-unit retail total (production, with OLED)**                               |  **₹2,212** | Plus ₹144 OLED (excluding shipping, wiring, MOV/snubber, and a larger DIN-rail IP65 box if needed)                                        |
 
 ### Honest comparison with the Round 1 ₹750 figure
 
 The Round 1 deck (`docs/round1/PayPlug_Baloon_R1.pdf`, slide 8) estimated **₹750** per box. That number is **too low for single-unit retail**:
 
-- Even for the basic 5-part bench build, current retail prices total **₹926** (₹176 above ₹750) because the HLK-PM01 retails at ₹225 rather than ₹120 and the enclosure + terminal block + fuse holder total ₹200 rather than ₹110.
-- For a **real washing machine**, adding the required 25 A contactor and IP65 housing brings a single retail unit to **₹1,829–₹1,973**.
+- Even for the 7-item bench build (the Round 1 deck's 5 line items with the enclosure, terminal block, and fuse holder priced separately), current retail prices total **₹926** (₹176 above ₹750) because the HLK-PM01 retails at ₹225 rather than ₹120 and the enclosure + terminal block + fuse holder total ₹200 rather than ₹110.
+- For a **real washing machine**, adding the required 25 A 2NO contactor (₹827) and IP65 housing brings a single retail unit to **₹2,068–₹2,212**.
 - Reaching ~₹750–₹1,000 per unit requires batch manufacturing (100+ units) with a bare ESP32-WROOM-32 module on a custom PCB instead of off-the-shelf breakout modules.
 
 ## Relay and current-sensor ratings vs a real washing machine
