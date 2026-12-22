@@ -20,6 +20,7 @@
     "demo": "playwright test --config=demo.config.ts",
     "device": "tsx scripts/device.ts",
     "provision": "tsx scripts/provision.ts",
+    "razorpay:check": "tsx scripts/razorpay-check.ts",
     "summary": "node scripts/summary.mjs",
     "dupes": "jscpd --config .jscpd.json"
   },

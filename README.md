@@ -159,7 +159,7 @@ This runs lint, a duplicate-code check, type checks, unit tests, a build, and br
 | `api/[action].ts` | All endpoints, as one Vercel function                          |
 | `firmware/`       | ESP32 sketch and Wokwi circuit                                 |
 
-More detail: [design decisions](docs/DECISIONS.md), [hardware, cost & scale](docs/HARDWARE.md), [security](SECURITY.md), [Round 1 deck](docs/round1/PayPlug_Baloon_R1.pdf).
+More detail: [design decisions](docs/DECISIONS.md), [hardware, cost & scale](docs/HARDWARE.md), [Razorpay test-mode setup](docs/SETUP.md), [security](SECURITY.md), [Round 1 deck](docs/round1/PayPlug_Baloon_R1.pdf).
 
 ## Credits
 
