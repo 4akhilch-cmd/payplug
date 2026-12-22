@@ -76,7 +76,8 @@ A typical Indian 6–8 kg hostel washing machine draws:
 What this means for each part:
 
 - **5V 10A Songle relay module (needs a contactor):** Its 10 A rating is for **resistive (AC-1)** loads only. Switching an inductive washing-machine motor directly causes contact arcing and welding, and generic breakout PCBs rarely maintain safe 230 V AC creepage distances. Use the 5 V relay only for low-voltage demos, small resistive loads (< 3 A), or **to switch the 230 V AC coil (~20 mA) of a 25 A modular contactor**. **Any real washing machine needs a contactor.**
-- **ACS712-20A current sensor:** Rated to ±20 A continuous with 100 mV/A sensitivity and 2.1 kV RMS internal IC isolation. It handles a 6–8 kg washer's 2 A run and 15 A starting surge without saturating. However, cheap breakout boards have thin copper traces; for production, use a custom 2 oz copper PCB with milled isolation slots or a **non-invasive split-core current transformer (e.g. SCT-013-030)** so mains conductors stay off the logic PCB entirely.
+- **ACS712-20A current sensor:** Rated to ±20 A continuous with 100 mV/A sensitivity and **2.1 kV RMS** internal IC isolation (Allegro ACS712 datasheet, UL 60950-1). It handles a 6–8 kg washer's 2 A run and 15 A starting surge without saturating. However, it requires wiring in series with the live conductor and cheap breakout boards have thin copper traces.
+- **Clamp current transformer option (no cut in the live wire):** A non-invasive split-core CT (such as an SCT-013-030, 30 A / 1 V) clips around the insulated live wire so mains conductors never enter the logic PCB. Its trade-off is **low-current resolution**: at 0.5 A (washer threshold) a 30 A/1 V CT outputs ~16.7 mV RMS (~6.7 mV RMS at a charger's 0.2 A), which sits near the noise floor of the ESP32's 12-bit ADC without a lower-range CT (5–10 A), an op-amp gain stage, or an external ADC.
 
 ## Mains-safety notes
 
