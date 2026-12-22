@@ -3,9 +3,9 @@
  * Strict shapes for everything that reaches the API from outside.
  */
 import { z } from 'zod';
-import { WASH } from '../config';
 
 const MAX_MILLIAMPS = 100_000;
+const MAX_SAMPLES = 60;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{4,64}$/);
 const signature = z.string().regex(/^[0-9a-f]{64}$/);
@@ -27,7 +27,7 @@ export const reportSchema = z.strictObject({
   machineId: id,
   sessionId: id,
   seq: z.int().positive(),
-  samples: z.array(z.int().min(0).max(MAX_MILLIAMPS)).min(1).max(WASH.minutes),
+  samples: z.array(z.int().min(0).max(MAX_MILLIAMPS)).min(1).max(MAX_SAMPLES),
   signature,
 });
 

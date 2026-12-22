@@ -2,6 +2,7 @@
  * @module service/devices
  * The two calls a PayPlug box makes: ask for an unlock and report current.
  */
+import { getMachineProfile } from '../core/machines';
 import { applyReadings, exceedsElapsedTime, isActive } from '../core/session';
 import {
   deriveBoxKey,
@@ -42,11 +43,14 @@ export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promi
     return started;
   });
   if (session === null) return { unlock: null };
+  const machine = getMachineProfile(challenge.machineId);
   const boxKey = await deriveBoxKey(deps.deviceKey, challenge.machineId);
   const unlock = await signUnlock(boxKey, challenge, {
     sessionId: session.id,
     minutes: session.boughtMinutes - session.deliveredMinutes,
     fromSeq: session.lastSeq + 1,
+    runMinMa: machine.runMinMilliamps,
+    overloadMa: machine.overloadMilliamps,
   });
   return { unlock };
 }
@@ -74,7 +78,8 @@ export async function reportReadings(
     ) {
       throw new ServiceError(400, 'Readings exceed elapsed time.');
     }
-    const updated = applyReadings(current, report, deps.now());
+    const machine = getMachineProfile(report.machineId);
+    const updated = applyReadings(current, report, deps.now(), machine);
     const saved = updated === current ? current : await saveAndSettle(deps, updated);
     return { run: isActive(saved), deliveredMinutes: saved.deliveredMinutes };
   });

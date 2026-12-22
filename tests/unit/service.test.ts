@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEMO_DEVICE_KEY, STORAGE, TIMEOUT } from '../../src/config';
+import { listMachineProfiles } from '../../src/core/machines';
 import { deriveBoxKey, signReport, verifyUnlock } from '../../src/core/protocol';
 import { createSandboxGateway } from '../../src/lib/sandbox-gateway';
 import { createBackend } from '../../src/service/backend';
@@ -150,19 +151,37 @@ describe('money safety', () => {
     expect(world.refunds).toEqual([]);
   });
 
-  it('keeps money exact over many random washes', async () => {
+  it('keeps money exact over many random cycles across all machine kinds', async () => {
     const world = createWorld();
+    const profiles = listMachineProfiles();
+    expect(profiles.map((p) => p.kind)).toEqual(['washer', 'dryer', 'ev-charger']);
     let seed = 7;
     const random = (): number => {
       seed = (seed * 16_807) % 2_147_483_647;
       return seed / 2_147_483_647;
     };
-    for (let wash = 0; wash < 60; wash += 1) {
-      const session = await world.pay();
+    for (let cycle = 0; cycle < 60; cycle += 1) {
+      const profile = profiles[cycle % profiles.length]!;
+      const order = await world.backend.createOrder(profile.id);
+      expect(order.amountPaise).toBe(profile.pricePaise);
+      const session = await world.backend.confirmPayment(
+        await world.backend.simulatePayment(order.orderId),
+      );
+      const { unlock } = await world.backend.poll({
+        machineId: profile.id,
+        nonce: `n${String(cycle)}`,
+      });
+      expect(unlock).toMatchObject({
+        minutes: profile.minutes,
+        runMinMa: profile.runMinMilliamps,
+        overloadMa: profile.overloadMilliamps,
+      });
+      const runMa = profile.runMinMilliamps + 500;
+      const jamMa = profile.overloadMilliamps + 500;
       let isRunning = true;
       for (let seq = 1; isRunning; seq += 1) {
-        const samples = minutes(4, 0).map(() => (random() < 0.7 ? RUNNING : IDLE));
-        if (random() < 0.05) samples.push(JAM);
+        const samples = minutes(4, 0).map(() => (random() < 0.7 ? runMa : IDLE));
+        if (random() < 0.05) samples.push(jamMa);
         isRunning = await world.report(session, seq, samples);
       }
     }

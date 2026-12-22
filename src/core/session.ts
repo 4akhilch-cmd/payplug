@@ -4,6 +4,7 @@
  * network here: the service layer supplies those.
  */
 import { METER, TWIN } from '../config';
+import type { MeterLimits } from './machines';
 import type { Settlement } from './settlement';
 
 /** Why a wash ended. */
@@ -80,19 +81,20 @@ export function isActive(session: Session): boolean {
 }
 
 /** Applies one current reading (one wash minute). */
-function applySample(session: Session, milliamps: number): Session {
+function applySample(session: Session, milliamps: number, limits: MeterLimits): Session {
   const next = { ...session, samples: [...session.samples, milliamps] };
-  if (milliamps >= METER.overloadMilliamps) return endSession(next, 'overload');
-  if (milliamps < METER.runMinMilliamps) return applyIdleMinute(next);
+  const overload = Math.min(limits.overloadMilliamps, METER.absoluteMaxMilliamps);
+  if (milliamps >= overload) return endSession(next, 'overload');
+  if (milliamps < limits.runMinMilliamps) return applyIdleMinute(next, limits.idleLimitMinutes);
   const running = { ...next, deliveredMinutes: next.deliveredMinutes + 1, idleMinutes: 0 };
   const isDone = running.deliveredMinutes >= running.boughtMinutes;
   return isDone ? endSession(running, 'completed') : running;
 }
 
 /** Counts a minute with no motor current and stops at the idle limit. */
-function applyIdleMinute(session: Session): Session {
+function applyIdleMinute(session: Session, idleLimitMinutes: number): Session {
   const idle = { ...session, idleMinutes: session.idleMinutes + 1 };
-  if (idle.idleMinutes < METER.idleLimitMinutes) return idle;
+  if (idle.idleMinutes < idleLimitMinutes) return idle;
   return endSession(idle, idle.deliveredMinutes > 0 ? 'machine-stopped' : 'never-started');
 }
 
@@ -104,11 +106,12 @@ export function applyReadings(
   session: Session,
   batch: { readonly seq: number; readonly samples: readonly number[] },
   now: number,
+  limits: MeterLimits = METER,
 ): Session {
   if (!isActive(session) || batch.seq <= session.lastSeq) return session;
   const start: Session = { ...session, status: 'running', lastSeq: batch.seq, lastSeenAt: now };
   return batch.samples.reduce(
-    (state, sample) => (isActive(state) ? applySample(state, sample) : state),
+    (state, sample) => (isActive(state) ? applySample(state, sample, limits) : state),
     start,
   );
 }

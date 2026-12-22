@@ -3,7 +3,8 @@
  * Order creation and payment confirmation. A payment counts only after its
  * signature is verified, whether it arrives by checkout or by webhook.
  */
-import { STORAGE, WASH } from '../config';
+import { STORAGE } from '../config';
+import { getMachineProfile } from '../core/machines';
 import { createSession, endSession, markPaid, type Session } from '../core/session';
 import { ServiceError, type GatewayName, type PaymentProof, type ServiceDeps } from './ports';
 import {
@@ -24,16 +25,17 @@ export interface OrderView {
   readonly keyId: string | null;
 }
 
-/** Creates an order for one wash at the server's own price. */
+/** Creates an order for one cycle at the machine's own server-side price. */
 export async function createOrder(deps: ServiceDeps, machineId: string): Promise<OrderView> {
+  const machine = getMachineProfile(machineId);
   const id = deps.newId();
-  const orderId = await deps.gateway.createOrder(WASH.pricePaise, id);
+  const orderId = await deps.gateway.createOrder(machine.pricePaise, id);
   const session = createSession({
     id,
     machineId,
     orderId,
-    paidPaise: WASH.pricePaise,
-    boughtMinutes: WASH.minutes,
+    paidPaise: machine.pricePaise,
+    boughtMinutes: machine.minutes,
     createdAt: deps.now(),
   });
   await saveSession(deps, session);
@@ -41,7 +43,7 @@ export async function createOrder(deps: ServiceDeps, machineId: string): Promise
   return {
     sessionId: id,
     orderId,
-    amountPaise: WASH.pricePaise,
+    amountPaise: machine.pricePaise,
     gateway: deps.gateway.name,
     keyId: deps.gateway.publicKeyId,
   };

@@ -44,11 +44,11 @@ describe('crypto', () => {
 });
 
 describe('protocol', () => {
-  const unlock = { sessionId: 's1', minutes: 40, fromSeq: 1 };
+  const unlock = { sessionId: 's1', minutes: 40, fromSeq: 1, runMinMa: 500, overloadMa: 6000 };
 
   it('signs exactly the strings the firmware builds', async () => {
     const signed = await signUnlock(KEY, challenge, unlock);
-    expect(signed.signature).toBe(await hmacHex(KEY, 'unlock|WASHER-01|nonce-1|s1|40|1'));
+    expect(signed.signature).toBe(await hmacHex(KEY, 'unlock|WASHER-01|nonce-1|s1|40|1|500|6000'));
     const report = await signReport(KEY, {
       machineId: 'WASHER-01',
       sessionId: 's1',

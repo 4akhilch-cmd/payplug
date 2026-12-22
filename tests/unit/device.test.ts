@@ -208,6 +208,8 @@ describe('demo controls', () => {
             sessionId: 'sess-1',
             minutes: 40,
             fromSeq: 1,
+            runMinMa: 500,
+            overloadMa: 6000,
           }),
         }),
         report: (report) => {

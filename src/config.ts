@@ -33,6 +33,8 @@ export const METER = {
   runMinMilliamps: 500,
   /** Above this the motor is jammed or shorted. */
   overloadMilliamps: 6000,
+  /** Hard-coded hardware safety ceiling enforced regardless of unlock payload. */
+  absoluteMaxMilliamps: 16_000,
   /** Consecutive idle minutes before the machine counts as stopped. */
   idleLimitMinutes: 5,
 } as const;

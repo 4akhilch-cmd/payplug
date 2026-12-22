@@ -11,6 +11,10 @@ export interface Unlock {
   readonly minutes: number;
   /** First report number the server will accept (above 1 after a power blip). */
   readonly fromSeq: number;
+  /** Minimum current (mA) that counts as running for this machine. */
+  readonly runMinMa: number;
+  /** Overload current (mA) at which the box must cut the relay. */
+  readonly overloadMa: number;
   readonly signature: string;
 }
 
@@ -38,6 +42,8 @@ function unlockText(challenge: Challenge, unlock: Omit<Unlock, 'signature'>): st
     unlock.sessionId,
     unlock.minutes,
     unlock.fromSeq,
+    unlock.runMinMa,
+    unlock.overloadMa,
   ].join('|');
 }
 

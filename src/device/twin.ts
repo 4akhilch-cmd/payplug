@@ -125,6 +125,8 @@ export class WasherTwin {
       sessionId: 'free-wash',
       minutes: 40,
       fromSeq: 1,
+      runMinMa: METER.runMinMilliamps,
+      overloadMa: METER.overloadMilliamps,
       signature: 'f'.repeat(64),
     };
     await this.receiveHostile(forged, 'Forged unlock');
@@ -170,8 +172,9 @@ export class WasherTwin {
   private async runMinute(job: Job): Promise<void> {
     const milliamps = this.readCurrent();
     this.update({ milliamps, trace: [...this.current.trace, milliamps] });
-    const isOverload = milliamps >= METER.overloadMilliamps;
-    const isRunning = milliamps >= METER.runMinMilliamps && !isOverload;
+    const overloadLimit = Math.min(job.unlock.overloadMa, METER.absoluteMaxMilliamps);
+    const isOverload = milliamps >= overloadLimit;
+    const isRunning = milliamps >= job.unlock.runMinMa && !isOverload;
     let next: Job = {
       ...job,
       delivered: job.delivered + Number(isRunning),

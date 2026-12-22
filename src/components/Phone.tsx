@@ -3,7 +3,7 @@
  * The resident's screen: pay, watch the minutes, get the receipt.
  */
 import type { ReactElement } from 'react';
-import { WASH } from '../config';
+import { getMachineProfile } from '../core/machines';
 import { isActive, type Session } from '../core/session';
 import { formatRupees } from '../core/settlement';
 import { Receipt } from './Receipt';
@@ -34,13 +34,20 @@ function Progress({ session }: { readonly session: Session }): ReactElement {
 }
 
 /** Heading, progress or receipt, depending on the wash. */
-function PhoneBody({ session }: { readonly session: Session | null }): ReactElement {
+function PhoneBody({
+  machineId,
+  session,
+}: {
+  readonly machineId: string;
+  readonly session: Session | null;
+}): ReactElement {
   if (session?.settlement) return <Receipt session={session} settlement={session.settlement} />;
   if (session) return <Progress session={session} />;
+  const machine = getMachineProfile(machineId);
   return (
     <div className="offer">
-      <p className="offer-price">{formatRupees(WASH.pricePaise)}</p>
-      <p>{WASH.minutes} minute wash. If it stops early, the rest comes back by itself.</p>
+      <p className="offer-price">{formatRupees(machine.pricePaise)}</p>
+      <p>{machine.minutes} minute cycle. If it stops early, the rest comes back by itself.</p>
     </div>
   );
 }
@@ -48,17 +55,18 @@ function PhoneBody({ session }: { readonly session: Session | null }): ReactElem
 /** Renders the resident's phone. */
 export function Phone(props: PhoneProps): ReactElement {
   const { machineId, session, isPaying, isReconnecting = false, error, onPay } = props;
+  const machine = getMachineProfile(machineId);
   const isBusy = isPaying || (session !== null && session.status !== 'settled');
   return (
     <section className="phone" aria-label="Resident's phone">
       <h2>{machineId}</h2>
-      <PhoneBody session={session} />
+      <PhoneBody machineId={machineId} session={session} />
       {isReconnecting && <p role="status">Reconnecting to server…</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" className="pay" disabled={isBusy} onClick={onPay}>
         {session && isActive(session)
           ? 'Machine in use'
-          : `Pay ${formatRupees(WASH.pricePaise)} by UPI`}
+          : `Pay ${formatRupees(machine.pricePaise)} by UPI`}
       </button>
     </section>
   );

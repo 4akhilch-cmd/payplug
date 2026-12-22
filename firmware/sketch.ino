@@ -34,9 +34,9 @@ const uint32_t POLL_MS = 2000;
 const uint32_t ACK_LIMIT_MS = 12000;  // Stop before the server's 15 s timeout
 const size_t BATCH_SIZE = 4;
 const size_t MAX_OUTBOX = 4;
-const int RUN_MIN_MA = 500;
-const int OVERLOAD_MA = 6000;
-const int SENSOR_FULL_SCALE_MA = 8000;
+// Hard-coded hardware safety ceiling; cannot be raised by any server unlock.
+const int ABS_MAX_MA = 16000;
+const int SENSOR_FULL_SCALE_MA = 16000;
 
 // ---- State ------------------------------------------------------------------
 struct QueuedBatch {
@@ -51,6 +51,8 @@ struct Job {
   String sessionId;
   int minutes = 0;
   int delivered = 0;
+  int runMinMa = 500;
+  int overloadMa = 6000;
   uint32_t seq = 0;
   int samples[BATCH_SIZE];
   size_t sampleCount = 0;
@@ -157,8 +159,10 @@ void startJob(JsonObject unlock) {
   String sessionId = unlock["sessionId"].as<String>();
   int minutes = unlock["minutes"];
   uint32_t fromSeq = unlock["fromSeq"];
+  int runMinMa = unlock["runMinMa"];
+  int overloadMa = unlock["overloadMa"];
   String message = String("unlock|") + MACHINE_ID + "|" + nonce + "|" + sessionId + "|" +
-                   minutes + "|" + fromSeq;
+                   minutes + "|" + fromSeq + "|" + runMinMa + "|" + overloadMa;
   if (!sameText(hmacHex(message), unlock["signature"].as<String>())) {
     show("REJECTED", "Bad unlock signature");
     return;
@@ -168,6 +172,8 @@ void startJob(JsonObject unlock) {
   job.active = true;
   job.sessionId = sessionId;
   job.minutes = minutes;
+  job.runMinMa = runMinMa;
+  job.overloadMa = overloadMa < ABS_MAX_MA ? overloadMa : ABS_MAX_MA;
   job.seq = fromSeq;
   job.lastAckAt = millis();
   lastMinuteAt = millis();
@@ -236,9 +242,9 @@ void flushOutbox() {
 void runMinute() {
   if (job.sampleCount < BATCH_SIZE) {
     int milliamps = readMilliamps();
-    bool overload = milliamps >= OVERLOAD_MA;
+    bool overload = milliamps >= job.overloadMa || milliamps >= ABS_MAX_MA;
     if (overload) digitalWrite(RELAY_PIN, LOW);  // Cut first, report second
-    if (milliamps >= RUN_MIN_MA && !overload) job.delivered++;
+    if (milliamps >= job.runMinMa && !overload) job.delivered++;
     job.samples[job.sampleCount++] = milliamps;
     show(overload ? "OVERLOAD" : "RUNNING",
          String(job.minutes - job.delivered) + " min left, " + milliamps + " mA");
