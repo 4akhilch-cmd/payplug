@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encode } from 'uqr';
 import { App } from '../../src/App';
+import { buildQrPath, QrCode } from '../../src/components/QrCode';
 import { createBrowserDemo, createConnectedDemo } from '../../src/device/create-demo';
 import { collectPayment } from '../../src/lib/checkout';
 import type { Backend } from '../../src/service/backend';
@@ -95,6 +97,9 @@ describe('App with a separate ESP32', () => {
       if (name === 'session') {
         return Response.json(await world.backend.getSession(path.split('=')[1] ?? ''));
       }
+      if (name === 'machine') {
+        return Response.json(await world.backend.getMachineSession(path.split('=')[1] ?? ''));
+      }
       return Response.json(await answers[name]?.());
     };
     const setup = createConnectedDemo('WASHER-01', fetchFn);
@@ -102,10 +107,44 @@ describe('App with a separate ESP32', () => {
     await pass(500);
     expect(screen.queryByRole('group', { name: 'Break the wash' })).toBeNull();
     expect(screen.getByText(/ESP32 running our firmware/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: /QR code to open WASHER-01/ })).toBeTruthy();
     click(/^Pay ₹20/);
     await passUntil(/Unlocking/);
     await world.report(setup.demo.getSnapshot().session!, 1, [2000, 0, JAM]);
     await passUntil('Motor jammed');
+  });
+
+  it('discovers an active wash started by another screen', async () => {
+    const world = createWorld();
+    const order = await world.backend.createOrder('WASHER-01');
+    const paid = await world.backend.confirmPayment(
+      await world.backend.simulatePayment(order.orderId),
+    );
+    const fetchFn = async (path: string): Promise<Response> => {
+      if (path.startsWith('/api/machine')) {
+        return Response.json(await world.backend.getMachineSession('WASHER-01'));
+      }
+      if (path.startsWith('/api/session')) {
+        return Response.json(await world.backend.getSession(paid.id));
+      }
+      return Response.json(await world.backend.getLedger());
+    };
+    render(<App setup={createConnectedDemo('WASHER-01', fetchFn)} />);
+    await passUntil(/Unlocking/);
+  });
+
+  it('renders an SVG QR whose dark modules match the generator matrix', () => {
+    const url = 'http://localhost:5173/?machine=WASHER-01';
+    const expected = encode(url, { ecc: 'M', border: 2 });
+    const { container } = render(<QrCode machineId="WASHER-01" url={url} />);
+    const svg = screen.getByRole('img', { name: 'QR code to open WASHER-01 on your phone' });
+    expect(svg.getAttribute('viewBox')).toBe(
+      `0 0 ${String(expected.size)} ${String(expected.size)}`,
+    );
+    const pathEl = container.querySelector('path.qr-fg');
+    expect(pathEl?.getAttribute('d')).toBe(buildQrPath(expected.data));
+    const link = screen.getByRole('link', { name: url });
+    expect(link.getAttribute('href')).toBe(url);
   });
 
   it('shows an error when the server is down', async () => {

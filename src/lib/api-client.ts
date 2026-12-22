@@ -24,6 +24,7 @@ export function createApiBackend(fetchFn: FetchLike, baseUrl = ''): Backend {
     simulatePayment: (orderId) => send('simulate-payment', { orderId }),
     confirmPayment: (proof) => send('confirm', proof),
     getSession: (id) => request(`session?id=${encodeURIComponent(id)}`),
+    getMachineSession: (id) => request(`machine?id=${encodeURIComponent(id)}`),
     getLedger: () => request('ledger'),
     poll: (challenge) => send('poll', challenge),
     report: (report) => send('report', report),

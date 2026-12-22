@@ -28,6 +28,7 @@
 | `POST /api/poll`             | `machineId, nonce`                              | Signed unlock or `null`        |
 | `POST /api/report`           | `machineId, sessionId, seq, samples, signature` | `run`, `deliveredMinutes`      |
 | `GET /api/session?id=`       |                                                 | The wash                       |
+| `GET /api/machine?id=`       |                                                 | Active wash on machine or null |
 | `GET /api/ledger`            |                                                 | Entries and first broken index |
 | `GET /api/health`            |                                                 | Which services are on          |
 

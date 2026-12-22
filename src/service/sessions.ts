@@ -112,3 +112,14 @@ export async function findActive(deps: ServiceDeps, machineId: string): Promise<
   const session = await refreshLocked(deps, id);
   return isActive(session) ? session : null;
 }
+
+/** Returns the wash currently active on a machine, or `null` when idle. */
+export async function getMachineSession(
+  deps: ServiceDeps,
+  machineId: string,
+): Promise<Session | null> {
+  const id = await deps.store.get(machineKey(machineId));
+  if (id === null) return null;
+  const session = await getSession(deps, id);
+  return isActive(session) ? session : null;
+}

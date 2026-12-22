@@ -139,7 +139,12 @@ export class Demo {
 
   private async refreshSession(): Promise<void> {
     const known = this.snapshot.session;
-    if (!known || known.status === 'settled') return;
+    if (!known || known.status === 'settled') {
+      if (this.twin !== null) return;
+      const active = await this.backend.getMachineSession(this.machineId);
+      if (active && active.id !== known?.id) this.publish({ session: active });
+      return;
+    }
     const session = await this.backend.getSession(known.id);
     this.publish({ session });
     if (isActive(session)) return;

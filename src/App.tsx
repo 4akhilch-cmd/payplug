@@ -65,7 +65,7 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
           error={error}
           onPay={() => void demo.pay()}
         />
-        <MachinePanel demo={demo} snapshot={snapshot} />
+        <MachinePanel demo={demo} machineId={machineId} snapshot={snapshot} />
       </section>
       <ModeSwitch isConnected={twin === null} />
       <Ledger ledger={ledger} onTamper={tamper && (() => void tamper())} />

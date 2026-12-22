@@ -189,8 +189,41 @@ dd {
   color: var(--paper);
 }
 .break-it,
-.log {
+.log,
+.qr-card {
   grid-column: 1 / -1;
+}
+.qr-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.25rem;
+  align-items: center;
+  padding: 1rem;
+  background: var(--panel);
+  border-left: 4px solid var(--yellow);
+}
+.qr-svg {
+  flex: 0 0 auto;
+  width: 7.5rem;
+  height: 7.5rem;
+}
+.qr-bg {
+  fill: var(--paper);
+}
+.qr-fg {
+  fill: var(--ink);
+}
+.qr-caption {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.qr-title {
+  font-weight: 700;
+}
+.qr-caption a {
+  color: var(--yellow);
+  overflow-wrap: anywhere;
 }
 figure {
   min-width: 0;

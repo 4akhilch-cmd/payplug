@@ -34,6 +34,7 @@ export function createApi(env: Env, fetchFn: FetchLike): WebHandler {
     'simulate-payment': post(simulateSchema, ({ orderId }) => backend.simulatePayment(orderId)),
     confirm: post(proofSchema, (proof) => backend.confirmPayment(proof)),
     session: get(sessionQuerySchema, ({ id }) => backend.getSession(id)),
+    machine: get(sessionQuerySchema, ({ id }) => backend.getMachineSession(id)),
     ledger: get(z.object({}), () => backend.getLedger()),
     poll: post(challengeSchema, (challenge) => backend.poll(challenge)),
     report: post(reportSchema, (report) => backend.report(report)),

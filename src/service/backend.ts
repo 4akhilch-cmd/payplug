@@ -9,7 +9,7 @@ import { pollDevice, reportReadings, type PollReply, type ReportReply } from './
 import { getLedger, type LedgerView } from './ledger';
 import { confirmPayment, createOrder, simulatePayment, type OrderView } from './payments';
 import type { PaymentProof, ServiceDeps } from './ports';
-import { getSession } from './sessions';
+import { getMachineSession, getSession } from './sessions';
 
 /** The calls a device makes. */
 export interface DeviceLink {
@@ -23,6 +23,7 @@ export interface Backend extends DeviceLink {
   simulatePayment(orderId: string): Promise<PaymentProof>;
   confirmPayment(proof: PaymentProof): Promise<Session>;
   getSession(id: string): Promise<Session>;
+  getMachineSession(machineId: string): Promise<Session | null>;
   getLedger(): Promise<LedgerView>;
 }
 
@@ -33,6 +34,7 @@ export function createBackend(deps: ServiceDeps): Backend {
     simulatePayment: (orderId) => simulatePayment(deps, orderId),
     confirmPayment: (proof) => confirmPayment(deps, proof),
     getSession: (id) => getSession(deps, id),
+    getMachineSession: (machineId) => getMachineSession(deps, machineId),
     getLedger: () => getLedger(deps.store),
     poll: (challenge) => pollDevice(deps, challenge),
     report: (report) => reportReadings(deps, report),

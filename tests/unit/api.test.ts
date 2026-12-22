@@ -31,9 +31,11 @@ function postTo(path: string, body: string, headers: Record<string, string> = {}
 describe('API in sandbox mode', () => {
   it('runs a whole wash over HTTP', async () => {
     const backend = createApiBackend(direct(createApi({}, noFetch)));
+    expect(await backend.getMachineSession(MACHINE)).toBeNull();
     const order = await backend.createOrder(MACHINE);
     expect(order).toMatchObject({ gateway: 'sandbox', amountPaise: 2000 });
     const session = await backend.confirmPayment(await backend.simulatePayment(order.orderId));
+    expect((await backend.getMachineSession(MACHINE))?.id).toBe(session.id);
     const { unlock } = await backend.poll({ machineId: MACHINE, nonce: 'nonce-1' });
     expect(unlock?.sessionId).toBe(session.id);
     const report = await signReport(DEMO_DEVICE_KEY, {
@@ -44,6 +46,7 @@ describe('API in sandbox mode', () => {
     });
     expect(await backend.report(report)).toEqual({ run: false, deliveredMinutes: 40 });
     expect((await backend.getSession(session.id)).status).toBe('settled');
+    expect(await backend.getMachineSession(MACHINE)).toBeNull();
     expect((await backend.getLedger()).entries).toHaveLength(1);
     await expect(backend.getSession('missing')).rejects.toThrow('HTTP 404');
   });

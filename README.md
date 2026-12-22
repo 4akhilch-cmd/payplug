@@ -146,4 +146,4 @@ More detail: [design decisions](docs/DECISIONS.md), [security](SECURITY.md), [Ro
 
 ## Credits
 
-React, Vite, zod, Vitest, Testing Library, Playwright, axe-core, ESLint and Archivo (SIL Open Font License). Firmware uses the Arduino core for ESP32, Adafruit SSD1306, Adafruit GFX and ArduinoJson. Simulation by Wokwi.
+React, Vite, zod, uqr (MIT), Vitest, Testing Library, Playwright, axe-core, ESLint and Archivo (SIL Open Font License). Firmware uses the Arduino core for ESP32, Adafruit SSD1306, Adafruit GFX and ArduinoJson. Simulation by Wokwi.

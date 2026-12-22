@@ -39,6 +39,48 @@ test('connected mode pays through the real API', async ({ page }, info) => {
   await expectAccessible(page);
 });
 
+test('two pages follow the same wash through the QR link', async ({ browser, baseURL }, info) => {
+  const machineId = `QR-${info.project.name}-${String(Date.now())}`;
+  const context = await browser.newContext();
+  const pageA = await context.newPage();
+  const pageB = await context.newPage();
+  const child = spawn(
+    process.execPath,
+    [
+      TSX_CLI,
+      'scripts/device.ts',
+      '--server',
+      baseURL ?? 'http://127.0.0.1:4173',
+      '--machine',
+      machineId,
+      '--pull-at',
+      '32',
+      '--tick-ms',
+      '120',
+    ],
+    { stdio: 'ignore' },
+  );
+  try {
+    await pageA.goto(`/?machine=${machineId}`);
+    const qrLink = pageA.getByRole('link', { name: new RegExp(`\\?machine=${machineId}$`) });
+    const href = await qrLink.getAttribute('href');
+    expect(href).toContain(`/?machine=${machineId}`);
+    await pageA.getByRole('button', { name: /^Pay ₹20/ }).click();
+    await expect(pageA.getByText('Washing')).toBeVisible({ timeout: 10_000 });
+    await pageB.goto(href!);
+    await expect(pageB.getByText('Washing')).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByLabel("Resident's phone").getByText('₹4.00')).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(pageB.getByLabel("Resident's phone").getByText('₹4.00')).toBeVisible({
+      timeout: 25_000,
+    });
+  } finally {
+    child.kill();
+    await context.close();
+  }
+});
+
 test('separate device process unlocks and refunds ₹4.00 when unplugged at minute 32', async ({
   page,
   baseURL,
