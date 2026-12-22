@@ -10,11 +10,12 @@ import type { PaymentGateway } from '../service/ports';
 import type { FetchLike } from './fetch-like';
 
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
+const PAYMENT_CAPTURED = 'payment.captured' as const;
 
 const createdSchema = z.object({ id: z.string().min(1) });
 
 const capturedEventSchema = z.object({
-  event: z.literal('payment.captured'),
+  event: z.literal(PAYMENT_CAPTURED),
   payload: z.object({
     payment: z.object({
       entity: z.object({
@@ -55,8 +56,8 @@ export function parseWebhookEvent(rawBody: string): WebhookEvent | null {
   if (captured.success) {
     const { id, order_id: orderId, amount } = captured.data.payload.payment.entity;
     return amount === undefined
-      ? { kind: 'payment.captured', orderId, paymentId: id }
-      : { kind: 'payment.captured', orderId, paymentId: id, amountPaise: amount };
+      ? { kind: PAYMENT_CAPTURED, orderId, paymentId: id }
+      : { kind: PAYMENT_CAPTURED, orderId, paymentId: id, amountPaise: amount };
   }
   const refund = refundEventSchema.safeParse(parsed);
   if (refund.success) {
