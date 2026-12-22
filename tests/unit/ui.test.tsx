@@ -63,6 +63,7 @@ describe('App with the in-page washer', () => {
     await passUntil(/Someone else paid/);
     click('Cut the power');
     await passUntil('Power cut');
+    expect(screen.getByText('0.00 A')).toBeTruthy();
     click('Restore power');
     await passUntil('Motor running');
     click('Jam the motor');

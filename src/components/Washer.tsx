@@ -26,9 +26,10 @@ export function Washer({ twin }: { readonly twin: TwinState }): ReactElement {
         <circle className="washer-rim" cx="115" cy="165" r="72" />
         <circle className="washer-glass" cx="115" cy="165" r="56" />
         <g className={isTurning ? 'drum drum-turning' : 'drum'}>
-          <path d="M115 119 L125 165 L105 165 Z" />
-          <path d="M155 188 L110 174 L120 156 Z" />
-          <path d="M75 188 L110 156 L120 174 Z" />
+          <circle cx="98" cy="146" r="17" />
+          <circle cx="136" cy="152" r="13" />
+          <circle cx="124" cy="186" r="19" />
+          <circle cx="88" cy="184" r="11" />
         </g>
         <path
           className={twin.isPluggedIn ? 'cable' : 'cable cable-out'}

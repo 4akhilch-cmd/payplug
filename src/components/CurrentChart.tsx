@@ -23,29 +23,35 @@ function barHeight(milliamps: number): number {
   return Math.max(MIN_BAR, Math.min(1, milliamps / SCALE_MILLIAMPS) * HEIGHT);
 }
 
+/** Props for {@link CurrentChart}. */
+export interface CurrentChartProps {
+  readonly samples: readonly number[];
+  /** What the sensor reads right now. */
+  readonly milliamps: number;
+}
+
 /** Draws one bar per minute with the "motor is running" threshold. */
-export function CurrentChart({ samples }: { readonly samples: readonly number[] }): ReactElement {
-  const latest = samples.at(-1) ?? 0;
+export function CurrentChart({ samples, milliamps }: CurrentChartProps): ReactElement {
   const threshold = HEIGHT - (METER.runMinMilliamps / SCALE_MILLIAMPS) * HEIGHT;
   return (
     <figure className="chart">
       <figcaption>
         <span>Motor current</span>
-        <strong>{(latest / 1000).toFixed(2)} A</strong>
+        <strong>{(milliamps / 1000).toFixed(2)} A</strong>
       </figcaption>
       <svg
         viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
         role="img"
         aria-label={`${String(samples.length)} current readings, one per wash minute`}
       >
-        {samples.map((milliamps, minute) => (
+        {samples.map((reading, minute) => (
           <rect
             key={`minute-${String(minute)}`}
-            className={barClass(milliamps)}
+            className={barClass(reading)}
             x={minute * SLOT_WIDTH + 1}
-            y={HEIGHT - barHeight(milliamps)}
+            y={HEIGHT - barHeight(reading)}
             width={SLOT_WIDTH - 2}
-            height={barHeight(milliamps)}
+            height={barHeight(reading)}
           />
         ))}
         <line className="threshold" x1="0" x2={WIDTH} y1={threshold} y2={threshold} />

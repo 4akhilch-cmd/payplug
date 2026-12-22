@@ -1,7 +1,7 @@
 /**
  * @file Playwright configuration for end-to-end and WCAG 2.2 AA accessibility
- * tests on desktop and 360 px mobile viewports. Runs Vite as the webServer;
- * `/api/*` routes are mocked via `page.route` so CI never needs a Gemini key.
+ * tests on desktop and 360 px mobile viewports. Runs Vite, which also serves
+ * `/api/*` with the sandbox gateway, so CI needs no keys.
  */
 import { defineConfig, devices } from '@playwright/test';
 

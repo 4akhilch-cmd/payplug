@@ -15,6 +15,8 @@
 #include <esp_random.h>
 #include <mbedtls/md.h>
 
+#include <vector>
+
 // ---- Settings ---------------------------------------------------------------
 const char *WIFI_SSID = "Wokwi-GUEST";
 const char *WIFI_PASSWORD = "";
@@ -66,11 +68,27 @@ String toHex(const uint8_t *bytes, size_t length) {
   return text;
 }
 
+// HMAC-SHA256 as hex. Built from plain SHA-256 because newer ESP32 cores no
+// longer ship mbedtls_md_hmac.
 String hmacHex(const String &message) {
+  const mbedtls_md_info_t *sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  const size_t blockSize = 64;
+  uint8_t key[blockSize] = {0};
+  size_t keyLength = strlen(DEVICE_KEY);
+  if (keyLength > blockSize) mbedtls_md(sha256, (const uint8_t *)DEVICE_KEY, keyLength, key);
+  else memcpy(key, DEVICE_KEY, keyLength);
+
+  std::vector<uint8_t> inner(blockSize + message.length());
+  uint8_t outer[blockSize + 32];
+  for (size_t i = 0; i < blockSize; i++) {
+    inner[i] = key[i] ^ 0x36;
+    outer[i] = key[i] ^ 0x5c;
+  }
+  memcpy(inner.data() + blockSize, message.c_str(), message.length());
+  mbedtls_md(sha256, inner.data(), inner.size(), outer + blockSize);
+
   uint8_t digest[32];
-  mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),
-                  (const uint8_t *)DEVICE_KEY, strlen(DEVICE_KEY),
-                  (const uint8_t *)message.c_str(), message.length(), digest);
+  mbedtls_md(sha256, outer, sizeof(outer), digest);
   return toHex(digest, sizeof(digest));
 }
 

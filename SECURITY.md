@@ -1,20 +1,30 @@
 # Security
 
-## Secrets
+## What is protected
 
-- `GEMINI_API_KEY` is read only by the serverless functions in `api/` (`process.env`). It is never sent to the browser, logged or returned. `GET /api/health` reports only whether a key is set.
-- `.env*` files are git-ignored; `.env.example` holds empty placeholders.
+| Threat                                  | Defence                                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Free wash with a made-up unlock         | Unlocks carry an HMAC-SHA256 signature made with the device key                          |
+| Free wash by replaying an old unlock    | The signature covers a random challenge the box uses once                                |
+| Fake usage reports                      | Each batch of readings is signed and numbered; repeats are ignored                       |
+| Fake payment                            | Checkout and webhook signatures are verified on the server, over the raw webhook body    |
+| Changed price                           | The server sets the price; the browser can't send one                                    |
+| Double refund                           | Per-machine lock, one settlement per wash, and an idempotency key on the Razorpay refund |
+| Edited history                          | Each ledger entry's hash covers the entry before it                                      |
+| Oversized, malformed or excessive calls | 16 KB body cap, strict schemas, and a per-address rate limit                             |
+| Script injection                        | Content Security Policy without inline scripts; React escapes all text                   |
 
-## Defences
+Keys are read only on the server. `/api/health` shows which services are on, never their values. Live Razorpay keys are refused at startup.
 
-- **Content Security Policy** (`vercel.json`): `default-src 'self'`, no inline scripts or styles, `frame-ancestors 'none'`, `object-src 'none'`.
-- **Headers:** HSTS, `nosniff`, `X-Frame-Options: DENY`, strict `Referrer-Policy`, locked-down `Permissions-Policy`, COOP/CORP same-origin, `Cache-Control: no-store` on the API.
-- **Input:** every API body is size-capped (413) and validated with strict zod schemas (400). Unknown fields are rejected.
-- **Abuse:** per-IP sliding-window rate limit (429) on every AI endpoint.
-- **Prompt injection:** user text is sanitised and wrapped in `<user_input>` tags; the system instruction treats it as data.
-- **Output:** model output is schema-validated, stripped of HTML and length-capped, with a deterministic fallback.
-- **DOM:** the UI is React; untrusted text is rendered as JSX children (escaped). `dangerouslySetInnerHTML` and `innerHTML` are banned by ESLint.
+## Known limits of this prototype
+
+- The default device key is public, because the simulated device's source is public. Set `DEVICE_KEY` for anything real. All boxes share one key for now; production needs one per box.
+- The firmware doesn't check the server's TLS certificate. Unlocks and reports are still authenticated by their signatures, but readings aren't private.
+- Someone with physical access can bypass the relay, or run another load through the box. The current range narrows this but doesn't remove it.
+- The ledger shows edits to part of the history. An owner who rewrites every entry and hash needs to be caught by an outside copy of the latest hash, which isn't built.
+- The ledger and wash endpoints have no login. They hold no personal data, only machine ids, amounts and payment ids.
+- The rate limit is kept in memory per server instance.
 
 ## Reporting
 
-Please open a GitHub issue marked **security** (no exploit details).
+Please open a GitHub issue marked **security**, without exploit details.

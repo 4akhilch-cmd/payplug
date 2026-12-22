@@ -1,29 +1,39 @@
-# PayPlug — Spec
+# Spec
 
-## 1. Problem statement
-(Paste the organiser's exact problem statement here.)
+## Theme
 
-## 2. Judging criteria → where we prove each
-| Criterion | Weight | Evidence in this repo |
-|---|---|---|
-| | | |
+"Smartify the Physical World: Building Connected, Automated & Payment-Enabled Systems."
 
-## 3. Users and the one main journey
-Who uses it, and the 3–6 steps of the demo journey.
+## Round 2 requirement → evidence
 
-## 4. Features (in scope)
-- 
+| Requirement                       | Where                                        |
+| --------------------------------- | -------------------------------------------- |
+| At least one working core feature | Pay, unlock, measure, refund: live demo      |
+| Complete source code              | This repository                              |
+| Demo video                        | Link in the README                           |
+| Hosted link                       | Link in the README                           |
+| Documentation and setup           | README, this folder, SECURITY.md             |
+| Hardware simulation disclosed     | README, "What is real and what is simulated" |
+| Earlier components disclosed      | README, "Previously developed parts"         |
+| Open-source attribution           | README, "Credits"                            |
 
-## 5. Out of scope
-- 
+## API
 
-## 6. Rules decide, AI explains
-Which numbers/decisions come from `src/core/` rules, and what Gemini only words.
+| Route                        | Input                                           | Output                         |
+| ---------------------------- | ----------------------------------------------- | ------------------------------ |
+| `POST /api/orders`           | `machineId`                                     | Order for the checkout         |
+| `POST /api/simulate-payment` | `orderId`                                       | Signed proof; sandbox only     |
+| `POST /api/confirm`          | `orderId, paymentId, signature`                 | The wash                       |
+| `POST /api/webhook`          | Razorpay `payment.captured`                     | `ok`                           |
+| `POST /api/poll`             | `machineId, nonce`                              | Signed unlock or `null`        |
+| `POST /api/report`           | `machineId, sessionId, seq, samples, signature` | `run`, `deliveredMinutes`      |
+| `GET /api/session?id=`       |                                                 | The wash                       |
+| `GET /api/ledger`            |                                                 | Entries and first broken index |
+| `GET /api/health`            |                                                 | Which services are on          |
 
-## 7. API endpoints
-| Route | Input | Output | Fallback |
-|---|---|---|---|
-| `POST /api/ask` | `{question}` | `{source, answer}` | `core/fallback.ts` |
+## Signed text
 
-## 8. Quality bars
-Coverage ≥ 95% on `src/core` and `src/lib`; zero serious axe violations; CSP with no inline code.
+HMAC-SHA256 as lower-case hex, with the device key.
+
+- Unlock: `unlock|machineId|nonce|sessionId|minutes|fromSeq`
+- Report: `report|machineId|sessionId|seq|sample,sample,…`

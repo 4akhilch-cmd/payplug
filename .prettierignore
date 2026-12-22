@@ -4,6 +4,5 @@ playwright-report
 test-results
 node_modules
 package-lock.json
-docs/SPEC.md
 public
 check.log

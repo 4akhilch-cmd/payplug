@@ -1,41 +1,138 @@
 # PayPlug
 
-Pay for the outcome, not the button press
+**Pay for the wash, not the button press.**
 
-**Live demo:** LIVE_URL
-**Demo video:** VIDEO_URL
+PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel washing machine. It measures the motor while the machine runs. If the wash is cut short, the resident automatically gets back the money for the minutes they didn't get.
 
-![Screenshot](docs/screenshot.png)
+- **Live demo:** LIVE_URL (no login; press "Watch a wash get cut short")
+- **Demo video:** VIDEO_URL
+- **ESP32 simulation:** WOKWI_URL
+
+![PayPlug running a wash](docs/screenshot.png)
+
+Built for Baloon National Hackathon 2.0, theme "Smartify the Physical World".
 
 ## The problem
 
-(One paragraph, in the organiser's words.)
+A normal UPI switch turns the power on once it is paid. Whether the machine then runs, jams or loses power is the resident's problem. Getting ₹20 back means finding the owner and arguing about it.
 
-## What it does
+## What PayPlug does
 
--
--
+A resident pays ₹20 for a 40-minute wash. Someone pulls the plug after 32 minutes:
+
+|                | Ordinary UPI switch | PayPlug                   |
+| -------------- | ------------------- | ------------------------- |
+| Owner keeps    | ₹20.00              | ₹16.00                    |
+| Resident gets  | ₹0.00               | ₹4.00, sent automatically |
+| Proof of usage | None                | 32 signed current samples |
+
+It handles these cases, and you can trigger each one in the demo:
+
+| What goes wrong           | What PayPlug does                                                |
+| ------------------------- | ---------------------------------------------------------------- |
+| Machine is unplugged      | Stops after 5 idle minutes and refunds the undelivered part      |
+| Motor jams                | The box cuts the relay itself, then the server refunds the rest  |
+| Power cut                 | Server settles on the last proven minute; short cuts resume      |
+| Two people pay            | The second payment is refunded in full                           |
+| Forged or replayed unlock | The box rejects it, because it doesn't fit its current challenge |
+| Owner edits an old refund | The ledger check names the edited entry                          |
 
 ## How it works
 
-- **Rules decide, AI explains.** All numbers and decisions come from tested rules in `src/core/`; Gemini only words the explanation, with a deterministic fallback if it is unavailable.
-- **Stack:** TypeScript, Vite, Vercel serverless functions, Google Gemini (`@google/genai`), zod.
+```mermaid
+sequenceDiagram
+  participant R as Resident's phone
+  participant S as PayPlug server
+  participant P as Payment gateway
+  participant D as PayPlug box (ESP32)
+  R->>S: Order a wash
+  S->>P: Create order (₹20)
+  R->>P: Pay by UPI
+  R->>S: Signed payment result
+  D->>S: Poll with a random challenge
+  S-->>D: Unlock signed for that challenge
+  Note over D: Relay on
+  loop Every 4 wash minutes
+    D->>S: Signed current readings
+    S-->>D: Keep running, or stop
+  end
+  S->>P: Refund the undelivered share, once
+  S->>S: Add the settlement to the hash-chained ledger
+```
 
-## Judging criteria → evidence
+The box never decides about money. It sends raw readings, and the server counts a minute only when the current is inside the running range.
 
-| Criterion     | Where to see it                                                                      |
-| ------------- | ------------------------------------------------------------------------------------ |
-| Code quality  | Strict TypeScript, ESLint strict-type-checked, JSDoc, 40-line function cap           |
-| Security      | [SECURITY.md](SECURITY.md): CSP, rate limits, zod validation, prompt-injection guard |
-| Testing       | `npm run check`: unit tests with ≥ 95% coverage, Playwright e2e, CI on every push    |
-| Accessibility | axe-core WCAG 2.2 AA checks in `tests/e2e`, 360 px mobile layout                     |
+**Refund rule:** the owner keeps `floor(paid × delivered ÷ bought)` and the resident gets the rest. Refunds under ₹1 can't be sent, because Razorpay's minimum is ₹1, so the owner keeps those.
 
-## Run locally
+## What is real and what is simulated
+
+| Part                                      | Status                                                                                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                  |
+| Washer on the demo page                   | Simulated in the browser                                                                                                           |
+| ESP32                                     | Real firmware, running in the Wokwi simulator. No physical board has been used                                                     |
+| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                  |
+| Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                  |
+| Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                     |
+| Razorpay                                  | Orders, checkout, webhook and refunds are written and tested against a fake server. They have not been run with real test keys yet |
+
+**Changed since Round 1:** the deck proposed MQTT. The box now polls over HTTPS instead, so there is no broker to run and every message goes through the same signature checks. The offline Bluetooth unlock from the deck is not built.
+
+**Previously developed parts:** the project started from my own web-app template (build config, lint rules, CI, rate limiter). Everything specific to PayPlug was written for this hackathon.
+
+## Run it
+
+You need Node.js 22 or newer.
 
 ```bash
+git clone REPO_URL
+cd payplug
 npm install
-cp .env.example .env.local   # add a free key from https://aistudio.google.com/apikey
 npm run dev
 ```
 
-Run all checks with `npm run check`.
+Open http://localhost:5173. No keys are needed.
+
+### Run the ESP32
+
+1. Open the Wokwi link above, or create an ESP32 project on [wokwi.com](https://wokwi.com) and copy in the three files from `firmware/`.
+2. Set `SERVER_URL` in `sketch.ino` to your deployment. Wokwi can't reach `localhost`.
+3. Start the simulation and wait for `LOCKED` on the display.
+4. Open `/?machine=WASHER-01` on your deployment and pay.
+5. Drag the slider to the bottom to stop the motor, or to the top to jam it.
+
+### Connect real services (optional)
+
+Copy `.env.example` to `.env.local`, or set the same names in Vercel.
+
+| Variable                                             | Effect                                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`             | Uses Razorpay test mode. Live keys are refused                   |
+| `RAZORPAY_WEBHOOK_SECRET`                            | Accepts `payment.captured` at `/api/webhook`                     |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Keeps washes across restarts. Without it, storage is in memory   |
+| `DEVICE_KEY`                                         | Replaces the public demo key. Set the same value in the firmware |
+
+## Tests
+
+```bash
+npm run check
+```
+
+This runs lint, a duplicate-code check, type checks, unit tests, a build, and browser tests with accessibility checks on desktop and mobile. One test runs 60 random washes and checks that the refunds sent match the ledger exactly.
+
+## Code map
+
+| Path              | Contents                                                       |
+| ----------------- | -------------------------------------------------------------- |
+| `src/core/`       | The rules: settlement, wash states, signed messages, ledger    |
+| `src/service/`    | Payments, device calls and settlement, independent of provider |
+| `src/lib/`        | Razorpay, Upstash, sandbox, HTTP                               |
+| `src/device/`     | Simulated washer and demo controller                           |
+| `api/[action].ts` | All endpoints, as one Vercel function                          |
+| `firmware/`       | ESP32 sketch and Wokwi circuit                                 |
+
+More detail: [design decisions](docs/DECISIONS.md), [security](SECURITY.md), [Round 1 deck](docs/round1/PayPlug_Baloon_R1.pdf).
+
+## Credits
+
+React, Vite, zod, Vitest, Testing Library, Playwright, axe-core, ESLint and Archivo (SIL Open Font License). Firmware uses the Arduino core for ESP32, Adafruit SSD1306, Adafruit GFX and ArduinoJson. Simulation by Wokwi.

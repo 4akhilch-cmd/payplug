@@ -18,10 +18,12 @@ export interface MachinePanelProps {
 /** Shows the simulated washer, or only its readings when a separate ESP32 is used. */
 export function MachinePanel({ demo, snapshot }: MachinePanelProps): ReactElement {
   const { events, session, twin } = snapshot;
+  const samples = twin?.trace ?? session?.samples ?? [];
+  const milliamps = twin?.milliamps ?? samples.at(-1) ?? 0;
   return (
     <div className="machine">
       {twin && <Washer twin={twin} />}
-      <CurrentChart samples={twin?.trace ?? session?.samples ?? []} />
+      <CurrentChart samples={samples} milliamps={milliamps} />
       {twin && <BreakIt demo={demo} twin={twin} />}
       <ActivityLog events={events} />
     </div>
