@@ -1,6 +1,6 @@
 # Hardware, Cost and Scale
 
-> **Status (22 Dec 2026):** No physical PayPlug box has been assembled or wired to mains yet. The firmware (`firmware/sketch.ino`) has been verified in the Wokwi ESP32 simulator against `https://payplug-baloon.vercel.app` (₹20 paid, unlocked, 16 of 40 minutes counted at 1,955 mA, sensor slider moved to 0, settled as `machine-stopped` and box locked). Everything below is the engineering design and verified retail bill of materials for building physical units.
+> **Status (23 Dec 2026):** No physical PayPlug box has been assembled or wired to mains yet. The firmware (`firmware/sketch.ino`) was retested on 23 Dec 2026 in the Wokwi ESP32 simulator against `https://payplug-baloon.vercel.app` with TLS root-CA verification ON (Wash 1: 20 of 40 minutes, slider to 0, settled `machine-stopped` with ₹10.00 refunded; Wash 2: started at 0, resumed under normal load, then max current triggered `OVERLOAD`, relay cut, and server settled). Everything below is the engineering design and verified retail bill of materials for building physical units.
 
 ## Wiring table (matches `firmware/sketch.ino`)
 
@@ -42,15 +42,15 @@ Every price below was read directly from the linked Indian retail product page o
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------: | ---------------------------------------------------------------------------------------------------------------- |
 | 25A 2-Pole 2NO 220/230 V AC Modular Contactor (Chint NCH8-25/20, fail-safe normally open)                                                                     |                ₹827 | [Moglix](https://www.moglix.com/chint-nch8-25-20-25a-2p-2no-220-230v-modular-contactor-256235/mp/msnm9xyvjw2mkj) |
 | Larger IP65 DIN-rail distribution enclosure (approx. 200 × 150 × 100 mm; needed to fit contactor + ESP32 + HLK-PM01 + terminal block with ≥ 6.4 mm clearance) | Price not confirmed | A 90 × 90 × 60 mm box (₹458) is physically too small; larger IP65 DIN box not priced here                        |
-| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, no OLED)**                                                                   |          **₹1,610** | Core (₹926) − ₹143 small box + ₹827 contactor (+ larger IP65 DIN box, shipping, MOV/snubber)                     |
-| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, with OLED)**                                                                 |          **₹1,754** | Plus ₹144 OLED; adding a ~₹500–₹800 IP65 DIN enclosure puts total around **₹2,250–₹2,550**                       |
+| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, no OLED)**                                                                   |          **₹1,618** | Core (₹934) − ₹143 small box + ₹827 contactor (+ larger IP65 DIN box, shipping, MOV/snubber)                     |
+| **Honest single-unit retail subtotal (production, excluding larger IP65 DIN box, with OLED)**                                                                 |          **₹1,762** | Plus ₹144 OLED; adding a ~₹500–₹800 IP65 DIN enclosure (assumption) puts total around **₹2,260–₹2,560**          |
 
 ### Honest comparison with the Round 1 ₹750 figure
 
 The Round 1 deck (`docs/round1/PayPlug_Baloon_R1.pdf`, slide 8) estimated **₹750** per box. That number is **too low for single-unit retail**:
 
-- Even for the 7-item bench build (the Round 1 deck's 5 line items with the enclosure, terminal block, and fuse holder priced separately), current retail prices total **₹926** (₹176 above ₹750) because the HLK-PM01 retails at ₹225 rather than ₹120 and the enclosure + terminal block + fuse holder total ₹200 rather than ₹110.
-- For a **real washing machine**, adding the required 25 A 2NO contactor (₹827) brings the priced parts to **₹1,610–₹1,754**, plus a larger IP65 DIN-rail enclosure (price not confirmed; typically ₹500–₹800).
+- Even for the 8-item bench build (the Round 1 deck's 5 line items with the enclosure, terminal block, fuse holder, and 10 kΩ resistors priced separately), current retail prices total **₹934** (₹184 above ₹750) because the HLK-PM01 retails at ₹225 rather than ₹120 and the enclosure + terminal block + fuse holder + resistors total ₹208 rather than ₹110.
+- For a **real washing machine**, adding the required 25 A 2NO contactor (₹827) brings the priced parts to **₹1,618–₹1,762**, plus a larger IP65 DIN-rail enclosure (price not confirmed; ~₹500–₹800 assumption).
 - Reaching ~₹750–₹1,000 per unit requires batch manufacturing (100+ units) with a bare ESP32-WROOM-32 module on a custom PCB instead of off-the-shelf breakout modules.
 
 ## Money per wash (unit economics, assumptions labelled)
@@ -58,8 +58,8 @@ The Round 1 deck (`docs/round1/PayPlug_Baloon_R1.pdf`, slide 8) estimated **₹7
 | Item                                               |            Amount (on a ₹20.00 wash) | Basis / source                                                                                                                                                        |
 | -------------------------------------------------- | -----------------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resident pays                                      |                               ₹20.00 | Demo wash price (`src/config.ts`)                                                                                                                                     |
-| Razorpay standard platform fee (2%)                |                               −₹0.40 | [Razorpay Pricing](https://razorpay.com/pricing/) (2% standard plan; bank UPI MDR is 0%, gateway platform fee applies unless negotiated)                              |
-| GST on gateway fee (18% of ₹0.40)                  |                               −₹0.07 | Indian GST on platform fee (non-refundable on normal refunds)                                                                                                         |
+| Razorpay standard platform fee (2%)                |                               −₹0.40 | [Razorpay Pricing](https://razorpay.com/pricing/) (2% standard domestic fee; bank UPI MDR is 0%, gateway platform fee applies unless on a custom plan)                |
+| GST on gateway fee (18% of ₹0.40)                  |                               −₹0.07 | Assumption: standard 18% Indian GST on financial/gateway service fees (non-refundable on normal refunds)                                                              |
 | Normal refund fee (if cut short)                   |                                ₹0.00 | [Razorpay Refunds](https://razorpay.com/docs/payments/refunds/) (5–7 working days to source VPA; original ₹0.47 fee not reversed; Instant Refunds carry an extra fee) |
 | **Owner net on a full 40-min wash**                |                           **₹19.53** | ₹20.00 − ₹0.47                                                                                                                                                        |
 | **Owner net if stopped at min 32 (₹4 refund)**     |                           **₹15.53** | ₹16.00 kept − ₹0.47 original fee                                                                                                                                      |
