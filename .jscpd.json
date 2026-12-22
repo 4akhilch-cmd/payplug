@@ -1,0 +1,13 @@
+{
+  "$comment": "Duplicate-code gate (AGENTS.md). Fails when any copy-pasted block of 5+ lines / 50+ tokens exists in app code. Extract a shared helper instead of raising these limits.",
+  "path": ["src", "api"],
+  "format": ["typescript", "tsx", "css"],
+  "minLines": 5,
+  "minTokens": 50,
+  "threshold": 0,
+  "ignore": ["**/*.d.ts", "**/node_modules/**"],
+  "reporters": ["console"],
+  "absolute": false,
+  "gitignore": true,
+  "exitCode": 1
+}

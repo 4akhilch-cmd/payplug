@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vercel/
+
+# Secrets: never commit env files, but keep the empty template.
+.env*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Check script output
+check.log
+
