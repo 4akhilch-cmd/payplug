@@ -294,6 +294,20 @@ describe('Razorpay', () => {
       ).status,
     ).toBe(200);
     expect((await backend.getSession(order.sessionId)).refundStatus).toBe('failed');
+
+    const unknownRefund = JSON.stringify({
+      event: 'refund.processed',
+      payload: { refund: { entity: { id: 'rfnd_unknown' } } },
+    });
+    expect(
+      (
+        await api(
+          postTo('webhook', unknownRefund, {
+            'x-razorpay-signature': await hmacHex('hook', unknownRefund),
+          }),
+        )
+      ).status,
+    ).toBe(200);
   });
 
   it('checks checkout signatures with the key secret', async () => {

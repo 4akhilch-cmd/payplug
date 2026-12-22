@@ -97,7 +97,7 @@ describe('replay (synthetic traces)', () => {
     expect(report).toContain('Cycles wrongly cut: 0');
   });
 
-  it('parses CLI flags and handles empty traces cleanly', () => {
+  it('parses CLI flags, epoch timestamps, sparse minute gaps, and handles empty or bad traces', () => {
     expect(
       parseReplayArgs([
         '--file',
@@ -110,8 +110,26 @@ describe('replay (synthetic traces)', () => {
         '0.9',
       ]),
     ).toEqual({ file: 'trace.csv', machineId: 'DRYER-01', voltage: 240, powerFactor: 0.9 });
-    expect(parseReplayArgs([])).toEqual({ machineId: 'WASHER-01', voltage: 230 });
+    expect(parseReplayArgs(['--voltage', 'bad', '--pf', '-1'])).toEqual({
+      machineId: 'WASHER-01',
+      voltage: 230,
+    });
     const empty = replayCsv('timestamp,watts\n', { machineId: 'WASHER-01' });
     expect(empty.cyclesRead).toBe(0);
+
+    // Headerless epoch seconds with a missing minute gap in the middle
+    const sparse = ['1700000000,460', '1700000180,460', 'badline'].join('\n');
+    const sparseRes = replayCsv(sparse, { machineId: 'WASHER-01' });
+    expect(sparseRes.cyclesRead).toBe(1);
+    expect(sparseRes.cycles[0]?.longestPauseMinutes).toBe(2);
+
+    // Epoch milliseconds
+    const msCsv = 'timestamp,watts\n1700000000000,460\n1700000060000,460';
+    expect(replayCsv(msCsv, { machineId: 'WASHER-01' }).cyclesRead).toBe(1);
+
+    // Invalid timestamp throws
+    expect(() => replayCsv('timestamp,watts\nnot-a-date,460', { machineId: 'WASHER-01' })).toThrow(
+      'Invalid timestamp',
+    );
   });
 });

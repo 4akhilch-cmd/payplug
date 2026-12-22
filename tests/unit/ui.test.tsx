@@ -320,7 +320,15 @@ describe('Receipt refund status', () => {
 
     rerender(
       <Receipt
-        session={{ ...baseSession, gateway: 'razorpay', refundStatus: 'failed' }}
+        session={{ ...baseSession, gateway: 'razorpay', refundStatus: 'processed' }}
+        settlement={baseSession.settlement}
+      />,
+    );
+    expect(screen.getByText(/Refund processed to your UPI account\./)).toBeTruthy();
+
+    rerender(
+      <Receipt
+        session={{ ...baseSession, gateway: 'razorpay', refundStatus: 'failed', refundId: null }}
         settlement={baseSession.settlement}
       />,
     );
