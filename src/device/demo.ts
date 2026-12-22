@@ -25,6 +25,8 @@ export interface DemoSnapshot {
   readonly events: readonly LoggedEvent[];
   readonly ledger: LedgerView;
   readonly isPaying: boolean;
+  readonly isReconnecting: boolean;
+  readonly isPersistent: boolean | null;
   readonly error: string | null;
 }
 
@@ -64,6 +66,8 @@ export class Demo {
       events: [],
       ledger: { entries: [], brokenAt: null },
       isPaying: false,
+      isReconnecting: false,
+      isPersistent: null,
       error: null,
     };
   }
@@ -125,6 +129,11 @@ export class Demo {
     this.publish({ ledger: await this.backend.getLedger() });
   }
 
+  /** Reads server storage persistence status from `/api/health`. */
+  async refreshHealth(): Promise<void> {
+    this.publish({ isPersistent: (await this.backend.getHealth()).persistent });
+  }
+
   private async payOnce(): Promise<Session> {
     const order = await this.backend.createOrder(this.machineId);
     return this.backend.confirmPayment(await collectPayment(this.backend, order));
@@ -145,11 +154,15 @@ export class Demo {
       if (active && active.id !== known?.id) this.publish({ session: active });
       return;
     }
-    const session = await this.backend.getSession(known.id);
-    this.publish({ session });
-    if (isActive(session)) return;
-    this.logSettlement(session);
-    await this.refreshLedger();
+    try {
+      const session = await this.backend.getSession(known.id);
+      this.publish({ session, isReconnecting: false });
+      if (isActive(session)) return;
+      this.logSettlement(session);
+      await this.refreshLedger();
+    } catch {
+      this.publish({ isReconnecting: true });
+    }
   }
 
   private logSettlement(session: Session): void {

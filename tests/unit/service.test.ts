@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { DEMO_DEVICE_KEY, STORAGE } from '../../src/config';
+import { describe, expect, it, vi } from 'vitest';
+import { DEMO_DEVICE_KEY, STORAGE, TIMEOUT } from '../../src/config';
 import { signReport, verifyUnlock } from '../../src/core/protocol';
+import { createSandboxGateway } from '../../src/lib/sandbox-gateway';
+import { createBackend } from '../../src/service/backend';
 import { withLock } from '../../src/service/lock';
 import { createWorld, FULL_WASH, IDLE, JAM, MACHINE, minutes, RUNNING } from './helpers';
 
@@ -167,6 +169,57 @@ describe('money safety', () => {
     expect(entries).toHaveLength(60);
     expect(brokenAt).toBeNull();
     expect(world.refunds.reduce((sum, refund) => sum + refund.amountPaise, 0)).toBe(refunded);
+  });
+
+  it('stays consistent across two server instances sharing one store without reading the whole ledger per append', async () => {
+    const world = createWorld();
+    let seqId = 100;
+    const sharedGateway = createSandboxGateway(() => `g${String(++seqId)}`);
+    const makeInstance = () =>
+      createBackend({
+        store: world.store,
+        gateway: sharedGateway,
+        now: () => 1_000,
+        newId: () => `inst${String(++seqId)}`,
+        deviceKey: DEMO_DEVICE_KEY,
+        silence: TIMEOUT,
+      });
+    const instA = makeInstance();
+    const instB = makeInstance();
+    const listSpy = vi.spyOn(world.store, 'list');
+
+    for (let i = 0; i < 3; i += 1) {
+      const order = await instA.createOrder(MACHINE);
+      const proof = await instB.simulatePayment(order.orderId);
+      const paid = await instA.confirmPayment(proof);
+      const { unlock } = await instB.poll({ machineId: MACHINE, nonce: `n${String(i)}` });
+      expect(unlock?.sessionId).toBe(paid.id);
+      const r1 = await signReport(DEMO_DEVICE_KEY, {
+        machineId: MACHINE,
+        sessionId: paid.id,
+        seq: 1,
+        samples: minutes(20, RUNNING),
+      });
+      const r2 = await signReport(DEMO_DEVICE_KEY, {
+        machineId: MACHINE,
+        sessionId: paid.id,
+        seq: 2,
+        samples: minutes(5, IDLE),
+      });
+      await Promise.all([instA.report(r1), instB.getSession(paid.id)]);
+      await Promise.all([instB.report(r2), instA.report(r2)]);
+      const settled = await instA.getSession(paid.id);
+      expect(settled).toMatchObject({
+        status: 'settled',
+        deliveredMinutes: 20,
+        settlement: { refundPaise: 1000 },
+      });
+    }
+    const listCallsDuringAppends = listSpy.mock.calls.length;
+    expect(listCallsDuringAppends).toBeLessThanOrEqual(1);
+    const ledger = await instB.getLedger();
+    expect(ledger.entries).toHaveLength(3);
+    expect(ledger.brokenAt).toBeNull();
   });
 });
 

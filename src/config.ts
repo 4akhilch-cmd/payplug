@@ -49,6 +49,8 @@ export const TIMEOUT = {
   pickupMs: 60_000,
   /** The browser demo has no network, so it can give up sooner. */
   demoHeartbeatMs: 4000,
+  /** Box cuts the relay if no server acknowledgement arrives within this window. */
+  deviceAckLimitMs: 12_000,
 } as const;
 
 /** Storage lifetimes and list sizes. */
@@ -73,6 +75,8 @@ export const TWIN = {
   guidedPlugPullMinute: 32,
   /** Amount stolen from a refund when demonstrating ledger tampering. */
   tamperPaise: 100,
+  /** Maximum tick delay between report retries while reconnecting. */
+  maxBackoffTicks: 4,
 } as const;
 
 /** Browser polling interval for session progress. */

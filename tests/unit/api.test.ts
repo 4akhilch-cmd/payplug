@@ -52,8 +52,14 @@ describe('API in sandbox mode', () => {
   });
 
   it('reports what it runs on without revealing keys', async () => {
-    const answer = await createApi({}, noFetch)(new Request('http://test/api/health'));
+    const api = createApi({}, noFetch);
+    const answer = await api(new Request('http://test/api/health'));
     expect(await answer.json()).toEqual({ ok: true, gateway: 'sandbox', persistent: false });
+    expect(await createApiBackend(direct(api)).getHealth()).toEqual({
+      ok: true,
+      gateway: 'sandbox',
+      persistent: false,
+    });
   });
 
   it('refuses bad requests with the right status', async () => {

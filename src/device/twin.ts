@@ -3,7 +3,7 @@
  * A washing machine with a PayPlug box, simulated in the browser. It speaks the
  * same signed protocol as the ESP32 firmware and decides nothing about money.
  */
-import { METER, TWIN } from '../config';
+import { METER, TIMEOUT, TWIN } from '../config';
 import { signReport, verifyUnlock, type Unlock } from '../core/protocol';
 import type { DeviceLink } from '../service/backend';
 
@@ -32,6 +32,8 @@ export interface TwinOptions {
   readonly newNonce: () => string;
   readonly random: () => number;
   readonly onEvent: (event: TwinEvent) => void;
+  readonly now?: () => number;
+  readonly ackLimitMs?: number;
 }
 
 /** The job the box is running. */
@@ -40,6 +42,9 @@ interface Job {
   readonly seq: number;
   readonly delivered: number;
   readonly unsent: readonly number[];
+  readonly lastAckAt: number;
+  readonly failures: number;
+  readonly retryAtTick: number;
 }
 
 const HEALTHY: TwinState = {
@@ -137,7 +142,15 @@ export class WasherTwin {
     if (!(await verifyUnlock(deviceKey, { machineId, nonce: this.nonce }, unlock))) return false;
     this.nonce = newNonce();
     this.lastUnlock = unlock;
-    this.job = { unlock, seq: unlock.fromSeq, delivered: 0, unsent: [] };
+    this.job = {
+      unlock,
+      seq: unlock.fromSeq,
+      delivered: 0,
+      unsent: [],
+      lastAckAt: this.now(),
+      failures: 0,
+      retryAtTick: 0,
+    };
     this.update({ isRelayOn: true, trace: [] });
     this.log('good', `Unlock signature checked. Relay on for ${String(unlock.minutes)} min.`);
     return true;
@@ -163,10 +176,11 @@ export class WasherTwin {
     this.job = next;
     if (isOverload) this.stop('bad', 'Overload: the box cut the relay by itself.');
     const isDone = next.delivered >= job.unlock.minutes;
-    if (isDone || isOverload || next.unsent.length >= TWIN.batchSize) await this.send(next);
+    const due = isDone || isOverload || next.unsent.length >= TWIN.batchSize;
+    if (due && this.ticks >= next.retryAtTick) await this.send(next);
   }
 
-  /** Signs and sends the unsent readings, and obeys the server's answer. */
+  /** Signs and sends the unsent readings, retrying with backoff on temporary errors. */
   private async send(job: Job): Promise<void> {
     const { deviceKey, link, machineId } = this.options;
     const report = await signReport(deviceKey, {
@@ -175,10 +189,41 @@ export class WasherTwin {
       seq: job.seq,
       samples: job.unsent,
     });
-    const { run } = await link.report(report);
+    try {
+      const { run } = await link.report(report);
+      if (this.job !== job) return;
+      this.job = run
+        ? {
+            ...job,
+            seq: job.seq + 1,
+            unsent: [],
+            lastAckAt: this.now(),
+            failures: 0,
+            retryAtTick: 0,
+          }
+        : null;
+      if (!run) this.stop('info', 'Wash over. Relay off.');
+    } catch {
+      this.onSendFailure(job);
+    }
+  }
+
+  private onSendFailure(job: Job): void {
     if (this.job !== job) return;
-    this.job = run ? { ...job, seq: job.seq + 1, unsent: [] } : null;
-    if (!run) this.stop('info', 'Wash over. Relay off.');
+    const ackLimit = this.options.ackLimitMs ?? TIMEOUT.deviceAckLimitMs;
+    if (this.now() - job.lastAckAt >= ackLimit) {
+      this.job = null;
+      this.stop('bad', 'Server unreachable. Relay off.');
+      return;
+    }
+    const failures = job.failures + 1;
+    const delay = Math.min(2 ** (failures - 1), TWIN.maxBackoffTicks);
+    this.job = { ...job, failures, retryAtTick: this.ticks + delay };
+    this.log('info', 'Reconnecting to server…');
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
   }
 
   private stop(tone: TwinEvent['tone'], text: string): void {

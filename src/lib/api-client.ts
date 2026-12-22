@@ -26,6 +26,7 @@ export function createApiBackend(fetchFn: FetchLike, baseUrl = ''): Backend {
     getSession: (id) => request(`session?id=${encodeURIComponent(id)}`),
     getMachineSession: (id) => request(`machine?id=${encodeURIComponent(id)}`),
     getLedger: () => request('ledger'),
+    getHealth: () => request('health'),
     poll: (challenge) => send('poll', challenge),
     report: (report) => send('report', report),
   };

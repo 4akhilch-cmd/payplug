@@ -13,7 +13,10 @@ export function useDemo(demo: Demo): DemoSnapshot {
     const timer = setInterval(() => {
       void demo.step();
     }, interval);
-    if (!demo.twin) void demo.refreshLedger().catch(() => undefined);
+    if (!demo.twin) {
+      void demo.refreshLedger().catch(() => undefined);
+      void demo.refreshHealth().catch(() => undefined);
+    }
     return () => {
       clearInterval(timer);
     };

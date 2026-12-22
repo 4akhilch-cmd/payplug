@@ -174,6 +174,75 @@ describe('demo controls', () => {
     expect(createDemoFromQuery('', fetch).demo.twin).not.toBeNull();
   });
 
+  it('keeps unsent readings across temporary 404/503 errors, retries, and stops after ack limit', async () => {
+    let now = 0;
+    let failCount = 2;
+    const events: string[] = [];
+    const worldSetup = createBrowserDemo(() => now);
+    const { demo } = worldSetup;
+    await demo.pay();
+    const paid = demo.getSnapshot().session!;
+    const realLink = demo.twin!;
+    expect(realLink).toBeDefined();
+    expect(paid.status).toBe('paid');
+
+    // Direct twin test with flaky link
+    const { WasherTwin } = await import('../../src/device/twin');
+    const { signUnlock } = await import('../../src/core/protocol');
+    const { DEMO_DEVICE_KEY } = await import('../../src/config');
+    const receivedSeqs: number[] = [];
+    let delivered = 0;
+    const twin = new WasherTwin({
+      machineId: 'WASHER-01',
+      deviceKey: DEMO_DEVICE_KEY,
+      now: () => now,
+      ackLimitMs: 12_000,
+      newNonce: () => 'nonce-1',
+      random: () => 0.5,
+      onEvent: (e) => {
+        events.push(e.text);
+      },
+      link: {
+        poll: async (challenge) => ({
+          unlock: await signUnlock(DEMO_DEVICE_KEY, challenge, {
+            sessionId: 'sess-1',
+            minutes: 40,
+            fromSeq: 1,
+          }),
+        }),
+        report: (report) => {
+          if (failCount > 0) {
+            failCount -= 1;
+            return Promise.reject(new Error('HTTP 404'));
+          }
+          receivedSeqs.push(report.seq);
+          delivered += report.samples.length;
+          return Promise.resolve({ run: true, deliveredMinutes: delivered });
+        },
+      },
+    });
+    // Poll unlocks on tick 2
+    await twin.tick();
+    await twin.tick();
+    expect(twin.state.isRelayOn).toBe(true);
+    // Run 8 ticks while first 2 reports fail with 404, then recover
+    for (let i = 0; i < 8; i += 1) {
+      now += 1000;
+      await twin.tick();
+    }
+    expect(events.some((t) => t.toLowerCase().includes('reconnecting'))).toBe(true);
+    expect(receivedSeqs).toEqual([1]);
+    expect(delivered).toBeGreaterThanOrEqual(4);
+
+    // Permanent outage exceeds ackLimitMs -> relay turns off safely
+    failCount = 100;
+    for (let i = 0; i < 15; i += 1) {
+      now += 2000;
+      await twin.tick();
+    }
+    expect(twin.state.isRelayOn).toBe(false);
+  });
+
   it('copes with a failure that is not an Error', async () => {
     const setup = createDemoFromQuery('?machine=W-01', () =>
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors

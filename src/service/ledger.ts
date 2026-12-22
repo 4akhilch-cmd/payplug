@@ -8,6 +8,11 @@ import type { Store } from './ports';
 
 /** Storage key of the ledger list. */
 export const LEDGER_KEY = 'ledger';
+const LEDGER_TIP_KEY = 'ledger:tip';
+
+function seenKey(sessionId: string): string {
+  return `ledger:seen:${sessionId}`;
+}
 
 /** The whole ledger and the result of checking its hashes. */
 export interface LedgerView {
@@ -21,13 +26,22 @@ async function readEntries(store: Store): Promise<LedgerEntry[]> {
   return rows.map((row) => JSON.parse(row) as LedgerEntry);
 }
 
+/** Reads the latest ledger entry in O(1) when the tip key is present. */
+async function readTip(store: Store): Promise<LedgerEntry | undefined> {
+  const tip = await store.get(LEDGER_TIP_KEY);
+  if (tip !== null) return JSON.parse(tip) as LedgerEntry;
+  return (await readEntries(store)).at(-1);
+}
+
 /** Adds a settlement once; a retry for the same wash adds nothing. */
 export async function appendToLedger(store: Store, record: LedgerRecord): Promise<void> {
   await withLock(store, LEDGER_KEY, async () => {
-    const entries = await readEntries(store);
-    if (entries.some((entry) => entry.record.sessionId === record.sessionId)) return;
-    const entry = await chainRecord(entries.at(-1), record);
+    if ((await store.get(seenKey(record.sessionId))) !== null) return;
+    const previous = await readTip(store);
+    const entry = await chainRecord(previous, record);
     await store.append(LEDGER_KEY, JSON.stringify(entry));
+    await store.set(LEDGER_TIP_KEY, JSON.stringify(entry));
+    await store.set(seenKey(record.sessionId), '1');
   });
 }
 

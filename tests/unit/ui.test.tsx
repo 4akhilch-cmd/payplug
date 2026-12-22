@@ -80,6 +80,7 @@ describe('App with the in-page washer', () => {
     await passUntil(/^Settled/);
     click(/^Pay ₹20/);
     await passUntil('Motor running');
+    await pass(400);
     click('Pull the plug');
     await passUntil('Machine stopped early');
   });
@@ -91,6 +92,7 @@ describe('App with a separate ESP32', () => {
     const answers: Record<string, () => Promise<unknown>> = {
       orders: () => world.backend.createOrder('WASHER-01'),
       ledger: () => world.backend.getLedger(),
+      health: () => world.backend.getHealth(),
     };
     const fetchFn = async (path: string, init?: RequestInit): Promise<Response> => {
       const name = path.replace('/api/', '').split('?')[0] ?? '';
@@ -114,6 +116,7 @@ describe('App with a separate ESP32', () => {
     await pass(500);
     expect(screen.queryByRole('group', { name: 'Break the wash' })).toBeNull();
     expect(screen.getByText(/ESP32 running our firmware/)).toBeTruthy();
+    expect(screen.getByText(/Temporary storage is active/)).toBeTruthy();
     expect(screen.getByRole('img', { name: /QR code to open WASHER-01/ })).toBeTruthy();
     click(/^Pay ₹20/);
     await passUntil(/Unlocking/);
@@ -152,6 +155,35 @@ describe('App with a separate ESP32', () => {
     expect(pathEl?.getAttribute('d')).toBe(buildQrPath(expected.data));
     const link = screen.getByRole('link', { name: url });
     expect(link.getAttribute('href')).toBe(url);
+  });
+
+  it('shows reconnecting instead of a raw HTTP code when session lookup temporarily fails', async () => {
+    const world = createWorld();
+    const order = await world.backend.createOrder('WASHER-01');
+    const paid = await world.backend.confirmPayment(
+      await world.backend.simulatePayment(order.orderId),
+    );
+    let failSession = true;
+    const fetchFn = async (path: string): Promise<Response> => {
+      if (path.startsWith('/api/health')) {
+        return Response.json({ ok: true, gateway: 'sandbox', persistent: true });
+      }
+      if (path.startsWith('/api/machine')) {
+        return Response.json(await world.backend.getMachineSession('WASHER-01'));
+      }
+      if (path.startsWith('/api/session')) {
+        if (failSession) return new Response('not found', { status: 404 });
+        return Response.json(await world.backend.getSession(paid.id));
+      }
+      return Response.json(await world.backend.getLedger());
+    };
+    render(<App setup={createConnectedDemo('WASHER-01', fetchFn)} />);
+    await passUntil(/Unlocking/);
+    await passUntil('Reconnecting to server…');
+    expect(screen.queryByRole('alert')).toBeNull();
+    failSession = false;
+    await pass(600);
+    expect(screen.queryByText('Reconnecting to server…')).toBeNull();
   });
 
   it('shows an error when the server is down', async () => {

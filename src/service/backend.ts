@@ -11,6 +11,13 @@ import { confirmPayment, createOrder, simulatePayment, type OrderView } from './
 import type { PaymentProof, ServiceDeps } from './ports';
 import { getMachineSession, getSession } from './sessions';
 
+/** Status returned by `/api/health`. */
+export interface HealthView {
+  readonly ok: boolean;
+  readonly gateway: string;
+  readonly persistent: boolean;
+}
+
 /** The calls a device makes. */
 export interface DeviceLink {
   poll(challenge: Challenge): Promise<PollReply>;
@@ -25,6 +32,7 @@ export interface Backend extends DeviceLink {
   getSession(id: string): Promise<Session>;
   getMachineSession(machineId: string): Promise<Session | null>;
   getLedger(): Promise<LedgerView>;
+  getHealth(): Promise<HealthView>;
 }
 
 /** Runs the server logic in this process. */
@@ -36,6 +44,7 @@ export function createBackend(deps: ServiceDeps): Backend {
     getSession: (id) => getSession(deps, id),
     getMachineSession: (machineId) => getMachineSession(deps, machineId),
     getLedger: () => getLedger(deps.store),
+    getHealth: () => Promise.resolve({ ok: true, gateway: deps.gateway.name, persistent: false }),
     poll: (challenge) => pollDevice(deps, challenge),
     report: (report) => reportReadings(deps, report),
   };

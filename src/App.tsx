@@ -31,10 +31,18 @@ function Hero({ onStart }: { readonly onStart: (() => void) | null }): ReactElem
 }
 
 /** Links between the in-browser machine and the separate ESP32. */
-function ModeSwitch({ isConnected }: { readonly isConnected: boolean }): ReactElement {
+function ModeSwitch({
+  isConnected,
+  isPersistent,
+}: {
+  readonly isConnected: boolean;
+  readonly isPersistent: boolean | null;
+}): ReactElement {
   return isConnected ? (
     <p className="mode">
-      Connected to a separate ESP32 through the server. <a href="/">Use the in-page washer</a>
+      Connected to a separate ESP32 through the server.{' '}
+      {isPersistent === false && 'Temporary storage is active; washes may not survive a restart. '}
+      <a href="/">Use the in-page washer</a>
     </p>
   ) : (
     <p className="mode">
@@ -48,7 +56,7 @@ function ModeSwitch({ isConnected }: { readonly isConnected: boolean }): ReactEl
 export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
   const { demo, machineId, tamper } = setup;
   const snapshot = useDemo(demo);
-  const { session, twin, ledger, isPaying, error } = snapshot;
+  const { session, twin, ledger, isPaying, isReconnecting, isPersistent, error } = snapshot;
   const isIdle = !isPaying && (session === null || session.status === 'settled');
   const start = (): void => {
     void demo.pay(true);
@@ -62,12 +70,13 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
           machineId={machineId}
           session={session}
           isPaying={isPaying}
+          isReconnecting={isReconnecting}
           error={error}
           onPay={() => void demo.pay()}
         />
         <MachinePanel demo={demo} machineId={machineId} snapshot={snapshot} />
       </section>
-      <ModeSwitch isConnected={twin === null} />
+      <ModeSwitch isConnected={twin === null} isPersistent={isPersistent} />
       <Ledger ledger={ledger} onTamper={tamper && (() => void tamper())} />
       <HowItWorks isConnected={twin === null} />
     </>

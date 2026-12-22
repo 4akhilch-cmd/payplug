@@ -13,6 +13,7 @@ export interface PhoneProps {
   readonly machineId: string;
   readonly session: Session | null;
   readonly isPaying: boolean;
+  readonly isReconnecting?: boolean;
   readonly error: string | null;
   readonly onPay: () => void;
 }
@@ -46,12 +47,13 @@ function PhoneBody({ session }: { readonly session: Session | null }): ReactElem
 
 /** Renders the resident's phone. */
 export function Phone(props: PhoneProps): ReactElement {
-  const { machineId, session, isPaying, error, onPay } = props;
+  const { machineId, session, isPaying, isReconnecting = false, error, onPay } = props;
   const isBusy = isPaying || (session !== null && session.status !== 'settled');
   return (
     <section className="phone" aria-label="Resident's phone">
       <h2>{machineId}</h2>
       <PhoneBody session={session} />
+      {isReconnecting && <p role="status">Reconnecting to server…</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" className="pay" disabled={isBusy} onClick={onPay}>
         {session && isActive(session)
