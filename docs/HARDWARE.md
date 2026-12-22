@@ -6,7 +6,7 @@
 
 | Component                | Pin                      | Connects to                                                      | Notes                                                              |
 | ------------------------ | ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
-| ESP32 DevKit (30-pin)    | `GPIO 26` (`RELAY_PIN`)  | 5V relay module `IN`                                             | Active HIGH; drives the 230 V AC contactor coil on real washers    |
+| ESP32 DevKit (30-pin)    | `GPIO 26` (`RELAY_PIN`)  | 5V relay module `IN` + 10 kΩ pull-down to `GND`                  | Active-HIGH relay; pull-down keeps relay OFF while ESP32 boots     |
 | ESP32 DevKit             | `GPIO 34` (`SENSOR_PIN`) | ACS712 `OUT` via 10 kΩ / 20 kΩ divider                           | Input-only ADC1 pin; divider scales 0–5 V sensor output to 0–3.3 V |
 | ESP32 DevKit             | `GPIO 21` / `GPIO 22`    | SSD1306 OLED `SDA` / `SCL`                                       | Optional status display, I2C address `0x3C`                        |
 | HLK-PM01 (5V 3W supply)  | `+V0` / `-V0`            | ESP32 `5V` (`VIN`), relay `VCC`, ACS712 `VCC` / common `GND`     | Supplies up to 600 mA at 5 V DC                                    |
@@ -22,18 +22,19 @@ Every price below was read directly from the linked Indian retail product page o
 
 ### Bench / low-voltage prototype (comparable to Round 1 deck)
 
-| Part                                             | Price (INR) | Source (checked 22 Dec 2026)                                                                                                                    |
-| ------------------------------------------------ | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESP32 30-Pin CP2102 DevKit                       |        ₹375 | [Quartz Components](https://quartzcomponents.com/products/esp32-30-pin-development-board-with-wi-fi-and-bluetooth)                              |
-| 1-Channel 5V 10A Relay Module                    |         ₹38 | [Quartz Components](https://quartzcomponents.com/products/single-channel-relay-module-made-in-india)                                            |
-| ACS712 20A Current Sensor Module                 |         ₹88 | [Quartz Components](https://quartzcomponents.com/products/acs712-20a-current-sensor-module)                                                     |
-| Hi-Link HLK-PM01 5V 3W AC-DC Supply              |        ₹225 | [Quartz Components](https://quartzcomponents.com/products/hlk-pm01-5v-3w-switch-power-supply-module-hi-link-hilink-0-6a)                        |
-| Plastic Enclosure (88 × 115 × 68 mm)             |        ₹143 | [Quartz Components](https://quartzcomponents.com/products/plastic-enclosure-88-115-68-mm-for-adapters-led-drivers-general-purpose-housing-copy) |
-| 15A Panel-Mount Barrier Terminal Block           |         ₹43 | [Quartz Components](https://quartzcomponents.com/products/panel-mount-barrier-terminal-block-2-row-12-way)                                      |
-| 5 × 20 mm Fuse Holder (HLK-PM01 primary)         |         ₹14 | [Quartz Components](https://quartzcomponents.com/products/fuse-holder-5x20mm)                                                                   |
-| **Core bench total (7 items)**                   |    **₹926** |                                                                                                                                                 |
-| Optional: 0.96" I2C SSD1306 OLED (used in Wokwi) |        ₹144 | [Quartz Components](https://quartzcomponents.com/products/oled-display-0-96-inch-i2c-interface-4-pin-blue-ssd1306)                              |
-| **Bench total with OLED**                        |  **₹1,070** |                                                                                                                                                 |
+| Part                                                                    | Price (INR) | Source (checked 22 Dec 2026)                                                                                                                    |
+| ----------------------------------------------------------------------- | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESP32 30-Pin CP2102 DevKit                                              |        ₹375 | [Quartz Components](https://quartzcomponents.com/products/esp32-30-pin-development-board-with-wi-fi-and-bluetooth)                              |
+| 1-Channel 5V 10A Relay Module                                           |         ₹38 | [Quartz Components](https://quartzcomponents.com/products/single-channel-relay-module-made-in-india)                                            |
+| ACS712 20A Current Sensor Module                                        |         ₹88 | [Quartz Components](https://quartzcomponents.com/products/acs712-20a-current-sensor-module)                                                     |
+| Hi-Link HLK-PM01 5V 3W AC-DC Supply                                     |        ₹225 | [Quartz Components](https://quartzcomponents.com/products/hlk-pm01-5v-3w-switch-power-supply-module-hi-link-hilink-0-6a)                        |
+| Plastic Enclosure (88 × 115 × 68 mm)                                    |        ₹143 | [Quartz Components](https://quartzcomponents.com/products/plastic-enclosure-88-115-68-mm-for-adapters-led-drivers-general-purpose-housing-copy) |
+| 15A Panel-Mount Barrier Terminal Block                                  |         ₹43 | [Quartz Components](https://quartzcomponents.com/products/panel-mount-barrier-terminal-block-2-row-12-way)                                      |
+| 5 × 20 mm Fuse Holder (HLK-PM01 primary)                                |         ₹14 | [Quartz Components](https://quartzcomponents.com/products/fuse-holder-5x20mm)                                                                   |
+| 10 kΩ 1/4 W Resistors (Pack of 10; GPIO 26 pull-down + GPIO 34 divider) |          ₹8 | [Quartz Components](https://quartzcomponents.com/products/10k-ohm-1-4-watt-resistor-with-1-tolerance-pack-of-10)                                |
+| **Core bench total (8 items)**                                          |    **₹934** |                                                                                                                                                 |
+| Optional: 0.96" I2C SSD1306 OLED (used in Wokwi)                        |        ₹144 | [Quartz Components](https://quartzcomponents.com/products/oled-display-0-96-inch-i2c-interface-4-pin-blue-ssd1306)                              |
+| **Bench total with OLED**                                               |  **₹1,078** |                                                                                                                                                 |
 
 ### Production washer upgrade (for a real 230 V AC hostel washing machine)
 
@@ -82,7 +83,7 @@ What this means for each part:
 - **Upstream protection:** Every hostel washer circuit must have a 16 A MCB and a 30 mA RCCB/ELCB upstream of the PayPlug box.
 - **Primary fusing and surge protection:** Put a 1 A slow-blow glass fuse and a 10D471K MOV varistor on the AC input to the HLK-PM01.
 - **Creepage and clearance:** Keep ≥ 6.4 mm between 230 V AC mains and 5 V / 3.3 V SELV circuitry.
-- **Fail-safe open:** Always use a **Normally Open (NO)** contactor so a power cut, firmware crash, or blown supply leaves the washer disconnected.
+- **Fail-safe open and boot glitch prevention:** Always use a **Normally Open (NO)** contactor so a power cut, firmware crash, or blown supply leaves the washer disconnected. Because ESP32 GPIOs float during boot before `setup()` runs, wire a 10 kΩ pull-down resistor from `GPIO 26` to `GND` (for an active-HIGH relay) and write `digitalWrite(RELAY_PIN, LOW)` before `pinMode(RELAY_PIN, OUTPUT)` as the first lines of `setup()`; if your relay module is active-LOW, use a 10 kΩ pull-up to 3.3 V (or 5 V) and write `HIGH` before `pinMode(OUTPUT)` instead.
 - **Wet environment:** Laundry rooms are damp; use an IP65 double-insulated enclosure with strain-relief cable glands and never switch Protective Earth (`PE`).
 
 ## Limits software cannot solve (physical abuse and installation)

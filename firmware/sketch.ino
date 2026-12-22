@@ -370,9 +370,9 @@ void runMinute() {
 
 // ---- Arduino entry points ---------------------------------------------------
 void setup() {
-  Serial.begin(115200);
-  pinMode(RELAY_PIN, OUTPUT);
   digitalWrite(RELAY_PIN, LOW);
+  pinMode(RELAY_PIN, OUTPUT);
+  Serial.begin(115200);
   screen.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   show("PayPlug", "Joining Wi-Fi");
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 6);
