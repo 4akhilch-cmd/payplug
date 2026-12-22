@@ -50,6 +50,12 @@ function pickGateway(env: Env, fetchFn: FetchLike): PaymentGateway {
   });
 }
 
+function parseMinSampleMs(raw: string | undefined): number {
+  if (raw === undefined) return TIMEOUT.minSampleMs;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : TIMEOUT.minSampleMs;
+}
+
 /** Builds the server's dependencies. */
 export function createServerDeps(env: Env, fetchFn: FetchLike): ServiceDeps {
   return {
@@ -58,6 +64,6 @@ export function createServerDeps(env: Env, fetchFn: FetchLike): ServiceDeps {
     now: Date.now,
     newId,
     deviceKey: env['DEVICE_KEY'] ?? DEMO_DEVICE_KEY,
-    silence: TIMEOUT,
+    silence: { ...TIMEOUT, minSampleMs: parseMinSampleMs(env['MIN_SAMPLE_MS']) },
   };
 }

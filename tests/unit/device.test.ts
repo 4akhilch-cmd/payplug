@@ -231,8 +231,8 @@ describe('demo controls', () => {
       await twin.tick();
     }
     expect(events.some((t) => t.toLowerCase().includes('reconnecting'))).toBe(true);
-    expect(receivedSeqs).toEqual([1]);
-    expect(delivered).toBeGreaterThanOrEqual(4);
+    expect(receivedSeqs).toEqual([1, 2]);
+    expect(delivered).toBe(8);
 
     // Permanent outage exceeds ackLimitMs -> relay turns off safely
     failCount = 100;

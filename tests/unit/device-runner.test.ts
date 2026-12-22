@@ -148,7 +148,7 @@ describe('createDeviceRunner', () => {
   });
 
   it('runs against a real HTTP server, pulls the plug at minute 32, and refunds 400 paise', async () => {
-    const server = await startHttpApi(createApi({}, noFetch));
+    const server = await startHttpApi(createApi({ MIN_SAMPLE_MS: '0' }, noFetch));
     try {
       const lines: string[] = [];
       const httpFetch: FetchLike = (input, init) => fetch(input, init);

@@ -30,7 +30,7 @@ function postTo(path: string, body: string, headers: Record<string, string> = {}
 
 describe('API in sandbox mode', () => {
   it('runs a whole wash over HTTP', async () => {
-    const backend = createApiBackend(direct(createApi({}, noFetch)));
+    const backend = createApiBackend(direct(createApi({ MIN_SAMPLE_MS: '0' }, noFetch)));
     expect(await backend.getMachineSession(MACHINE)).toBeNull();
     const order = await backend.createOrder(MACHINE);
     expect(order).toMatchObject({ gateway: 'sandbox', amountPaise: 2000 });
@@ -49,6 +49,19 @@ describe('API in sandbox mode', () => {
     expect(await backend.getMachineSession(MACHINE)).toBeNull();
     expect((await backend.getLedger()).entries).toHaveLength(1);
     await expect(backend.getSession('missing')).rejects.toThrow('HTTP 404');
+  });
+
+  it('rejects readings claimed faster than wall-clock time allows', async () => {
+    const backend = createApiBackend(direct(createApi({}, noFetch)));
+    const order = await backend.createOrder(MACHINE);
+    const session = await backend.confirmPayment(await backend.simulatePayment(order.orderId));
+    const report = await signReport(DEMO_DEVICE_KEY, {
+      machineId: MACHINE,
+      sessionId: session.id,
+      seq: 1,
+      samples: FULL_WASH,
+    });
+    await expect(backend.report(report)).rejects.toThrow('HTTP 400');
   });
 
   it('reports what it runs on without revealing keys', async () => {

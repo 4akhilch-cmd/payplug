@@ -175,11 +175,12 @@ describe('money safety', () => {
     const world = createWorld();
     let seqId = 100;
     const sharedGateway = createSandboxGateway(() => `g${String(++seqId)}`);
+    let now = 1_000;
     const makeInstance = () =>
       createBackend({
         store: world.store,
         gateway: sharedGateway,
-        now: () => 1_000,
+        now: () => now,
         newId: () => `inst${String(++seqId)}`,
         deviceKey: DEMO_DEVICE_KEY,
         silence: TIMEOUT,
@@ -206,7 +207,9 @@ describe('money safety', () => {
         seq: 2,
         samples: minutes(5, IDLE),
       });
+      now += 3_000;
       await Promise.all([instA.report(r1), instB.getSession(paid.id)]);
+      now += 1_000;
       await Promise.all([instB.report(r2), instA.report(r2)]);
       const settled = await instA.getSession(paid.id);
       expect(settled).toMatchObject({
@@ -220,6 +223,67 @@ describe('money safety', () => {
     const ledger = await instB.getLedger();
     expect(ledger.entries).toHaveLength(3);
     expect(ledger.brokenAt).toBeNull();
+  });
+
+  it('enforces strict report sequence, wall-clock rate cap, and rejects late batches after settlement', async () => {
+    let now = 10_000;
+    const world = createWorld();
+    const timed = createBackend({
+      store: world.store,
+      gateway: createSandboxGateway(() => 'g1'),
+      now: () => now,
+      newId: () => 'timed001',
+      deviceKey: DEMO_DEVICE_KEY,
+      silence: { heartbeatMs: 15_000, pickupMs: 60_000, minSampleMs: 400 },
+    });
+    const order = await timed.createOrder(MACHINE);
+    const paid = await timed.confirmPayment(await timed.simulatePayment(order.orderId));
+    await timed.poll({ machineId: MACHINE, nonce: 'n1' });
+
+    // Reordered batch (seq 2 before seq 1) -> 409
+    const seq2 = await signReport(DEMO_DEVICE_KEY, {
+      machineId: MACHINE,
+      sessionId: paid.id,
+      seq: 2,
+      samples: minutes(4, RUNNING),
+    });
+    await expect(timed.report(seq2)).rejects.toMatchObject({ status: 409 });
+
+    // Minutes claimed faster than wall-clock time allows (20 samples in 1000ms at 400ms/min) -> 400
+    now += 1000;
+    const tooFast = await signReport(DEMO_DEVICE_KEY, {
+      machineId: MACHINE,
+      sessionId: paid.id,
+      seq: 1,
+      samples: minutes(20, RUNNING),
+    });
+    await expect(timed.report(tooFast)).rejects.toMatchObject({ status: 400 });
+
+    // Valid seq 1 after enough time + duplicate seq 1 is idempotent
+    now += 2000;
+    const seq1 = await signReport(DEMO_DEVICE_KEY, {
+      machineId: MACHINE,
+      sessionId: paid.id,
+      seq: 1,
+      samples: minutes(4, RUNNING),
+    });
+    expect(await timed.report(seq1)).toEqual({ run: true, deliveredMinutes: 4 });
+    expect(await timed.report(seq1)).toEqual({ run: true, deliveredMinutes: 4 });
+
+    // Gap then recovery: seq 2 arrives after 10s (within heartbeatMs) -> accepted
+    now += 10_000;
+    expect(await timed.report(seq2)).toEqual({ run: true, deliveredMinutes: 8 });
+
+    // Silence settles the wash; reconnect after settlement returns run:false and changes nothing
+    now += 20_000;
+    const seq3 = await signReport(DEMO_DEVICE_KEY, {
+      machineId: MACHINE,
+      sessionId: paid.id,
+      seq: 3,
+      samples: minutes(4, RUNNING),
+    });
+    expect(await timed.report(seq3)).toEqual({ run: false, deliveredMinutes: 8 });
+    expect((await timed.getSession(paid.id)).status).toBe('settled');
   });
 });
 

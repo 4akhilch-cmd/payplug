@@ -4,7 +4,7 @@
  * same signed protocol as the ESP32 firmware and decides nothing about money.
  */
 import { METER, TIMEOUT, TWIN } from '../config';
-import { signReport, verifyUnlock, type Unlock } from '../core/protocol';
+import { signReport, verifyUnlock, type DeviceReport, type Unlock } from '../core/protocol';
 import type { DeviceLink } from '../service/backend';
 
 /** What the simulated machine looks like right now. */
@@ -42,6 +42,7 @@ interface Job {
   readonly seq: number;
   readonly delivered: number;
   readonly unsent: readonly number[];
+  readonly outbox: readonly DeviceReport[];
   readonly lastAckAt: number;
   readonly failures: number;
   readonly retryAtTick: number;
@@ -147,6 +148,7 @@ export class WasherTwin {
       seq: unlock.fromSeq,
       delivered: 0,
       unsent: [],
+      outbox: [],
       lastAckAt: this.now(),
       failures: 0,
       retryAtTick: 0,
@@ -162,49 +164,55 @@ export class WasherTwin {
     if (unlock) await this.accept(unlock);
   }
 
-  /** Reads the current sensor for one minute and reports when a batch is ready. */
+  /** Reads the current sensor for one minute, seals signed batches, and flushes in order. */
   private async runMinute(job: Job): Promise<void> {
     const milliamps = this.readCurrent();
     this.update({ milliamps, trace: [...this.current.trace, milliamps] });
     const isOverload = milliamps >= METER.overloadMilliamps;
     const isRunning = milliamps >= METER.runMinMilliamps && !isOverload;
-    const next: Job = {
+    let next: Job = {
       ...job,
       delivered: job.delivered + Number(isRunning),
       unsent: [...job.unsent, milliamps],
     };
-    this.job = next;
     if (isOverload) this.stop('bad', 'Overload: the box cut the relay by itself.');
-    const isDone = next.delivered >= job.unlock.minutes;
-    const due = isDone || isOverload || next.unsent.length >= TWIN.batchSize;
-    if (due && this.ticks >= next.retryAtTick) await this.send(next);
+    const seal =
+      isOverload || next.delivered >= job.unlock.minutes || next.unsent.length >= TWIN.batchSize;
+    if (seal) next = await this.sealBatch(next);
+    this.job = next;
+    if (next.outbox.length > 0 && this.ticks >= next.retryAtTick) await this.flush(next);
   }
 
-  /** Signs and sends the unsent readings, retrying with backoff on temporary errors. */
-  private async send(job: Job): Promise<void> {
-    const { deviceKey, link, machineId } = this.options;
+  private async sealBatch(job: Job): Promise<Job> {
+    const { deviceKey, machineId } = this.options;
     const report = await signReport(deviceKey, {
       machineId,
       sessionId: job.unlock.sessionId,
       seq: job.seq,
       samples: job.unsent,
     });
-    try {
-      const { run } = await link.report(report);
-      if (this.job !== job) return;
-      this.job = run
-        ? {
-            ...job,
-            seq: job.seq + 1,
-            unsent: [],
-            lastAckAt: this.now(),
-            failures: 0,
-            retryAtTick: 0,
-          }
-        : null;
-      if (!run) this.stop('info', 'Wash over. Relay off.');
-    } catch {
-      this.onSendFailure(job);
+    return { ...job, seq: job.seq + 1, unsent: [], outbox: [...job.outbox, report] };
+  }
+
+  /** Sends queued signed batches strictly in order, retrying with backoff on temporary errors. */
+  private async flush(startJob: Job): Promise<void> {
+    let current = startJob;
+    while (current.outbox.length > 0) {
+      const [head, ...rest] = current.outbox;
+      if (!head) return;
+      try {
+        const { run } = await this.options.link.report(head);
+        if (this.job !== current) return;
+        current = { ...current, outbox: rest, lastAckAt: this.now(), failures: 0, retryAtTick: 0 };
+        this.job = run ? current : null;
+        if (!run) {
+          this.stop('info', 'Wash over. Relay off.');
+          return;
+        }
+      } catch {
+        this.onSendFailure(current);
+        return;
+      }
     }
   }
 

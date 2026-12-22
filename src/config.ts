@@ -51,6 +51,8 @@ export const TIMEOUT = {
   demoHeartbeatMs: 4000,
   /** Box cuts the relay if no server acknowledgement arrives within this window. */
   deviceAckLimitMs: 12_000,
+  /** Minimum wall-clock milliseconds per reported wash minute (0 disables in tests). */
+  minSampleMs: 100,
 } as const;
 
 /** Storage lifetimes and list sizes. */

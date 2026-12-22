@@ -32,11 +32,19 @@ const uint32_t MINUTE_MS = 1000;  // Demo time: one wash minute per second
 const uint32_t POLL_MS = 2000;
 const uint32_t ACK_LIMIT_MS = 12000;  // Stop before the server's 15 s timeout
 const size_t BATCH_SIZE = 4;
+const size_t MAX_OUTBOX = 4;
 const int RUN_MIN_MA = 500;
 const int OVERLOAD_MA = 6000;
 const int SENSOR_FULL_SCALE_MA = 8000;
 
 // ---- State ------------------------------------------------------------------
+struct QueuedBatch {
+  uint32_t seq = 0;
+  int samples[BATCH_SIZE];
+  size_t count = 0;
+  String signature;
+};
+
 struct Job {
   bool active = false;
   String sessionId;
@@ -45,6 +53,8 @@ struct Job {
   uint32_t seq = 0;
   int samples[BATCH_SIZE];
   size_t sampleCount = 0;
+  QueuedBatch outbox[MAX_OUTBOX];
+  size_t outboxCount = 0;
   uint32_t lastAckAt = 0;
 };
 
@@ -177,31 +187,47 @@ void askForUnlock() {
   if (!unlock.isNull()) startJob(unlock);
 }
 
-// Sends the current batch. If it fails, the same batch is sent again later;
-// the server ignores a sequence number it has already counted.
-void sendReport() {
+// Seals the current samples into a signed, numbered batch in the outbox.
+void sealBatch() {
+  if (job.sampleCount == 0 || job.outboxCount >= MAX_OUTBOX) return;
+  QueuedBatch &batch = job.outbox[job.outboxCount++];
+  batch.seq = job.seq++;
+  batch.count = job.sampleCount;
   String joined;
-  JsonDocument body, reply;
-  JsonArray samples = body["samples"].to<JsonArray>();
-  for (size_t i = 0; i < job.sampleCount; i++) {
+  for (size_t i = 0; i < batch.count; i++) {
+    batch.samples[i] = job.samples[i];
     if (i > 0) joined += ",";
-    joined += job.samples[i];
-    samples.add(job.samples[i]);
+    joined += batch.samples[i];
   }
-  body["machineId"] = MACHINE_ID;
-  body["sessionId"] = job.sessionId;
-  body["seq"] = job.seq;
-  body["signature"] =
-      hmacHex(String("report|") + MACHINE_ID + "|" + job.sessionId + "|" + job.seq + "|" + joined);
+  batch.signature =
+      hmacHex(String("report|") + MACHINE_ID + "|" + job.sessionId + "|" + batch.seq + "|" + joined);
+  job.sampleCount = 0;
+}
 
-  int status = postJson("/api/report", body, reply);
-  if (status == 200) {
-    job.lastAckAt = millis();
-    job.seq++;
-    job.sampleCount = 0;
-    if (!reply["run"].as<bool>()) stopJob("Wash settled");
-  } else if (status == 401 || status == 403 || status == 404) {
-    stopJob("Refused by server");
+// Sends queued batches strictly in order; keeps them on temporary network drops.
+void flushOutbox() {
+  while (job.active && job.outboxCount > 0) {
+    QueuedBatch &head = job.outbox[0];
+    JsonDocument body, reply;
+    JsonArray samples = body["samples"].to<JsonArray>();
+    for (size_t i = 0; i < head.count; i++) samples.add(head.samples[i]);
+    body["machineId"] = MACHINE_ID;
+    body["sessionId"] = job.sessionId;
+    body["seq"] = head.seq;
+    body["signature"] = head.signature;
+
+    int status = postJson("/api/report", body, reply);
+    if (status == 200) {
+      job.lastAckAt = millis();
+      for (size_t i = 1; i < job.outboxCount; i++) job.outbox[i - 1] = job.outbox[i];
+      job.outboxCount--;
+      if (!reply["run"].as<bool>()) stopJob("Wash settled");
+    } else if (status == 401 || status == 403 || status == 404) {
+      stopJob("Refused by server");
+      return;
+    } else {
+      return;  // Keep queued batches and retry on the next tick
+    }
   }
 }
 
@@ -216,10 +242,10 @@ void runMinute() {
     show(overload ? "OVERLOAD" : "RUNNING",
          String(job.minutes - job.delivered) + " min left, " + milliamps + " mA");
     bool finished = job.delivered >= job.minutes;
-    if (!overload && !finished && job.sampleCount < BATCH_SIZE) return;
     if (finished) digitalWrite(RELAY_PIN, LOW);
+    if (overload || finished || job.sampleCount >= BATCH_SIZE) sealBatch();
   }
-  sendReport();
+  if (job.outboxCount > 0) flushOutbox();
   if (job.active && millis() - job.lastAckAt > ACK_LIMIT_MS) stopJob("Server unreachable");
 }
 

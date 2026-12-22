@@ -3,7 +3,7 @@
  * The life of one paid wash as pure state changes. No clock, storage or
  * network here: the service layer supplies those.
  */
-import { METER } from '../config';
+import { METER, TWIN } from '../config';
 import type { Settlement } from './settlement';
 
 /** Why a wash ended. */
@@ -40,10 +40,11 @@ export type NewSession = Pick<
   'id' | 'machineId' | 'orderId' | 'paidPaise' | 'boughtMinutes' | 'createdAt'
 >;
 
-/** How long to wait for a silent device. */
+/** How long to wait for a silent device, plus the minimum wall-clock pace per sample. */
 export interface SilenceLimits {
   readonly heartbeatMs: number;
   readonly pickupMs: number;
+  readonly minSampleMs?: number;
 }
 
 /** Starts a session that is waiting for payment. */
@@ -110,6 +111,19 @@ export function applyReadings(
     (state, sample) => (isActive(state) ? applySample(state, sample) : state),
     start,
   );
+}
+
+/** True when a report claims more wash minutes than wall-clock time allows. */
+export function exceedsElapsedTime(
+  session: Session,
+  addedSamples: number,
+  now: number,
+  minSampleMs = 0,
+): boolean {
+  if (minSampleMs <= 0) return false;
+  const elapsed = Math.max(0, now - session.createdAt);
+  const maxAllowed = Math.floor(elapsed / minSampleMs) + TWIN.batchSize;
+  return session.samples.length + addedSamples > maxAllowed;
 }
 
 /** Ends a session whose device has gone silent for too long. */
