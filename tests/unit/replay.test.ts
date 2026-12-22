@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getMachineProfile } from '../../src/core/machines';
 import { applyReadings, createSession, markPaid } from '../../src/core/session';
@@ -131,5 +133,13 @@ describe('replay (synthetic traces)', () => {
     expect(() => replayCsv('timestamp,watts\nnot-a-date,460', { machineId: 'WASHER-01' })).toThrow(
       'Invalid timestamp',
     );
+  });
+
+  it('replays the iAWE Delhi washing-machine fixture and reproduces 24 stretches with 3 ended early', () => {
+    const csv = readFileSync(resolve('tests/fixtures/iawe-washer-minutes.csv'), 'utf8');
+    const result = replayCsv(csv, { machineId: 'WASHER-01' });
+    expect(result.cyclesRead).toBe(24);
+    expect(result.cyclesWronglyCut).toBe(3);
+    expect(result.longestPauseSeen).toBe(20);
   });
 });
