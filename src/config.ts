@@ -37,6 +37,8 @@ export const METER = {
   absoluteMaxMilliamps: 16_000,
   /** Consecutive idle minutes before a washer counts as stopped (estimate until measured on hardware). */
   idleLimitMinutes: 12,
+  /** Total idle minutes allowed across a whole washer cycle before stopping (prevents repeated-pause abuse). */
+  maxTotalIdleMinutes: 16,
 } as const;
 
 /** Deterministic rules for machine health warnings (no AI). */

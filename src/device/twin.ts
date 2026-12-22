@@ -4,14 +4,9 @@
  * same signed protocol as the ESP32 firmware and decides nothing about money.
  */
 import { METER, TIMEOUT, TWIN } from '../config';
-import {
-  signPoll,
-  signReport,
-  verifyUnlock,
-  type DeviceReport,
-  type Unlock,
-} from '../core/protocol';
+import { signPoll, signReport, verifyUnlock, type Unlock } from '../core/protocol';
 import type { DeviceLink } from '../service/backend';
+import { advanceTwinJob, isPermanentRejection, type TwinJob } from './twin-job';
 
 /** What the simulated machine looks like right now. */
 export interface TwinState {
@@ -43,27 +38,6 @@ export interface TwinOptions {
   readonly ackLimitMs?: number;
 }
 
-/** The job the box is running. */
-interface Job {
-  readonly unlock: Unlock;
-  readonly seq: number;
-  readonly delivered: number;
-  readonly idle: number;
-  readonly unsent: readonly number[];
-  readonly outbox: readonly DeviceReport[];
-  readonly lastAckAt: number;
-  readonly failures: number;
-  readonly retryAtTick: number;
-}
-
-const PERMANENT_HTTP = /^HTTP (400|401|403|409)\b/;
-
-function isPermanentRejection(error: unknown): boolean {
-  if (error instanceof Error && PERMANENT_HTTP.test(error.message)) return true;
-  const status = (error as { status?: unknown } | null)?.status;
-  return status === 400 || status === 401 || status === 403 || status === 409;
-}
-
 const HEALTHY: TwinState = {
   hasPower: true,
   isPluggedIn: true,
@@ -76,7 +50,7 @@ const HEALTHY: TwinState = {
 /** Simulated washer plus PayPlug box. Call {@link WasherTwin.tick} once per wash minute. */
 export class WasherTwin {
   private current = HEALTHY;
-  private job: Job | null = null;
+  private job: TwinJob | null = null;
   private lastUnlock: Unlock | null = null;
   private nonce: string;
   private ticks = 0;
@@ -142,6 +116,8 @@ export class WasherTwin {
       fromSeq: 1,
       runMinMa: METER.runMinMilliamps,
       overloadMa: METER.overloadMilliamps,
+      idleLimitMin: METER.idleLimitMinutes,
+      maxTotalIdleMin: METER.maxTotalIdleMinutes,
       signature: 'f'.repeat(64),
     };
     await this.receiveHostile(forged, 'Forged unlock');
@@ -167,6 +143,7 @@ export class WasherTwin {
       seq: unlock.fromSeq,
       delivered: 0,
       idle: 0,
+      totalIdle: 0,
       unsent: [],
       outbox: [],
       lastAckAt: this.now(),
@@ -186,26 +163,17 @@ export class WasherTwin {
   }
 
   /** Reads the current sensor for one minute, seals signed batches, and flushes in order. */
-  private async runMinute(job: Job): Promise<void> {
+  private async runMinute(job: TwinJob): Promise<void> {
     const milliamps = this.readCurrent();
     this.update({ milliamps, trace: [...this.current.trace, milliamps] });
-    const overloadLimit = Math.min(job.unlock.overloadMa, METER.absoluteMaxMilliamps);
-    const isOverload = milliamps >= overloadLimit;
-    const isRunning = milliamps >= job.unlock.runMinMa && !isOverload;
-    const delivered = isRunning ? job.delivered + job.idle + 1 : job.delivered;
-    const idle = isRunning ? 0 : job.idle + 1;
-    let next: Job = { ...job, delivered, idle, unsent: [...job.unsent, milliamps] };
+    const { next: updated, isOverload, seal } = advanceTwinJob(job, milliamps);
     if (isOverload) this.stop('bad', 'Overload: the box cut the relay by itself.');
-    const seal =
-      isOverload ||
-      next.delivered + next.idle >= job.unlock.minutes ||
-      next.unsent.length >= TWIN.batchSize;
-    if (seal) next = await this.sealBatch(next);
+    const next = seal ? await this.sealBatch(updated) : updated;
     this.job = next;
     if (next.outbox.length > 0 && this.ticks >= next.retryAtTick) await this.flush(next);
   }
 
-  private async sealBatch(job: Job): Promise<Job> {
+  private async sealBatch(job: TwinJob): Promise<TwinJob> {
     const { machineId } = this.options;
     const report = await signReport(await this.boxKey(), {
       machineId,
@@ -222,7 +190,7 @@ export class WasherTwin {
   }
 
   /** Sends queued signed batches strictly in order, retrying with backoff on temporary errors. */
-  private async flush(startJob: Job): Promise<void> {
+  private async flush(startJob: TwinJob): Promise<void> {
     let current = startJob;
     while (current.outbox.length > 0) {
       const [head, ...rest] = current.outbox;
@@ -243,7 +211,7 @@ export class WasherTwin {
     }
   }
 
-  private onSendFailure(job: Job, error: unknown): void {
+  private onSendFailure(job: TwinJob, error: unknown): void {
     if (this.job !== job) return;
     if (isPermanentRejection(error)) {
       this.job = null;

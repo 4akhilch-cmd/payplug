@@ -61,6 +61,8 @@ export async function pollDevice(deps: ServiceDeps, poll: SignedPoll): Promise<P
     fromSeq: session.lastSeq + 1,
     runMinMa: machine.runMinMilliamps,
     overloadMa: machine.overloadMilliamps,
+    idleLimitMin: machine.idleLimitMinutes,
+    maxTotalIdleMin: machine.maxTotalIdleMinutes,
   });
   return { unlock };
 }

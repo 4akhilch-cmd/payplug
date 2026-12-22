@@ -149,6 +149,8 @@ describe('adversarial attacks: hostile network', () => {
       fromSeq: 1,
       runMinMa: 500,
       overloadMa: 6000,
+      idleLimitMin: 12,
+      maxTotalIdleMin: 16,
     });
     // MITM tampers with overloadMa in transit
     expect(await verifyUnlock(boxKey, challenge, { ...signed, overloadMa: 50_000 })).toBe(false);

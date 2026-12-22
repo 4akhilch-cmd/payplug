@@ -15,6 +15,10 @@ export interface Unlock {
   readonly runMinMa: number;
   /** Overload current (mA) at which the box must cut the relay. */
   readonly overloadMa: number;
+  /** Consecutive idle minutes allowed before stopping. */
+  readonly idleLimitMin: number;
+  /** Total idle minutes allowed across the whole cycle before stopping. */
+  readonly maxTotalIdleMin: number;
   readonly signature: string;
 }
 
@@ -49,6 +53,8 @@ function unlockText(challenge: Challenge, unlock: Omit<Unlock, 'signature'>): st
     unlock.fromSeq,
     unlock.runMinMa,
     unlock.overloadMa,
+    unlock.idleLimitMin,
+    unlock.maxTotalIdleMin,
   ].join('|');
 }
 

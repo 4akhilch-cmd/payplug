@@ -13,6 +13,7 @@ export interface MeterLimits {
   readonly runMinMilliamps: number;
   readonly overloadMilliamps: number;
   readonly idleLimitMinutes: number;
+  readonly maxTotalIdleMinutes: number;
 }
 
 /** Full configuration for one shared machine. */
@@ -35,6 +36,7 @@ const WASHER_DEFAULTS: Omit<MachineProfile, 'id' | 'name'> = {
   runMinMilliamps: METER.runMinMilliamps,
   overloadMilliamps: METER.overloadMilliamps,
   idleLimitMinutes: METER.idleLimitMinutes,
+  maxTotalIdleMinutes: METER.maxTotalIdleMinutes,
 };
 
 const REGISTRY: readonly MachineProfile[] = [
@@ -50,6 +52,7 @@ const REGISTRY: readonly MachineProfile[] = [
     runMinMilliamps: 3000,
     overloadMilliamps: 12_000,
     idleLimitMinutes: 3,
+    maxTotalIdleMinutes: 6,
   },
   {
     id: 'CHARGER-01',
@@ -62,6 +65,7 @@ const REGISTRY: readonly MachineProfile[] = [
     runMinMilliamps: 200,
     overloadMilliamps: 4500,
     idleLimitMinutes: 10,
+    maxTotalIdleMinutes: 15,
   },
 ];
 

@@ -130,8 +130,11 @@ struct Job {
   int minutes = 0;
   int delivered = 0;
   int idle = 0;
+  int totalIdle = 0;
   int runMinMa = 500;
   int overloadMa = 6000;
+  int idleLimitMin = 12;
+  int maxTotalIdleMin = 16;
   uint32_t seq = 0;
   int samples[BATCH_SIZE];
   size_t sampleCount = 0;
@@ -266,8 +269,11 @@ void startJob(JsonObject unlock) {
   uint32_t fromSeq = unlock["fromSeq"];
   int runMinMa = unlock["runMinMa"];
   int overloadMa = unlock["overloadMa"];
+  int idleLimitMin = unlock["idleLimitMin"];
+  int maxTotalIdleMin = unlock["maxTotalIdleMin"];
   String message = String("unlock|") + MACHINE_ID + "|" + nonce + "|" + sessionId + "|" +
-                   minutes + "|" + fromSeq + "|" + runMinMa + "|" + overloadMa;
+                   minutes + "|" + fromSeq + "|" + runMinMa + "|" + overloadMa + "|" +
+                   idleLimitMin + "|" + maxTotalIdleMin;
   if (!sameText(hmacHex(message), unlock["signature"].as<String>())) {
     show("REJECTED", "Bad unlock signature");
     return;
@@ -279,6 +285,8 @@ void startJob(JsonObject unlock) {
   job.minutes = minutes;
   job.runMinMa = runMinMa;
   job.overloadMa = overloadMa < ABS_MAX_MA ? overloadMa : ABS_MAX_MA;
+  job.idleLimitMin = idleLimitMin > 0 ? idleLimitMin : 12;
+  job.maxTotalIdleMin = maxTotalIdleMin > 0 ? maxTotalIdleMin : 16;
   job.seq = fromSeq;
   job.lastAckAt = millis();
   lastMinuteAt = millis();
@@ -355,12 +363,15 @@ void runMinute() {
       job.idle = 0;
     } else if (!overload) {
       job.idle++;
+      job.totalIdle++;
     }
     job.samples[job.sampleCount++] = milliamps;
     int left = job.minutes - job.delivered;
     show(overload ? "OVERLOAD" : "RUNNING",
          String(left > 0 ? left : 0) + " min left, " + milliamps + " mA");
-    bool finished = (job.delivered + job.idle) >= job.minutes;
+    bool pauseEnded = (milliamps < job.runMinMa && !overload) &&
+                      (job.idle >= job.idleLimitMin || job.totalIdle >= job.maxTotalIdleMin);
+    bool finished = (job.delivered + job.idle) >= job.minutes || pauseEnded;
     if (finished) digitalWrite(RELAY_PIN, LOW);
     if (overload || finished || job.sampleCount >= BATCH_SIZE) sealBatch();
   }

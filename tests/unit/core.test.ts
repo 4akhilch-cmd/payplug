@@ -52,7 +52,15 @@ describe('crypto', () => {
 });
 
 describe('protocol', () => {
-  const unlock = { sessionId: 's1', minutes: 40, fromSeq: 1, runMinMa: 500, overloadMa: 6000 };
+  const unlock = {
+    sessionId: 's1',
+    minutes: 40,
+    fromSeq: 1,
+    runMinMa: 500,
+    overloadMa: 6000,
+    idleLimitMin: 12,
+    maxTotalIdleMin: 16,
+  };
 
   it('signs exactly the strings the firmware builds', async () => {
     const poll = await signPoll(KEY, challenge);
@@ -60,7 +68,9 @@ describe('protocol', () => {
     expect(await verifyPoll(KEY, poll)).toBe(true);
     expect(await verifyPoll('other', poll)).toBe(false);
     const signed = await signUnlock(KEY, challenge, unlock);
-    expect(signed.signature).toBe(await hmacHex(KEY, 'unlock|WASHER-01|nonce-1|s1|40|1|500|6000'));
+    expect(signed.signature).toBe(
+      await hmacHex(KEY, 'unlock|WASHER-01|nonce-1|s1|40|1|500|6000|12|16'),
+    );
     const report = await signReport(KEY, {
       machineId: 'WASHER-01',
       sessionId: 's1',
@@ -143,6 +153,55 @@ describe('session', () => {
     const unplugged = read(ran32, 2, minutes(8, IDLE));
     expect(unplugged).toMatchObject({ endReason: 'machine-stopped', deliveredMinutes: 32 });
     expect(settle(unplugged)).toEqual({ keptPaise: 1600, refundPaise: 400 });
+  });
+
+  it('allows one 11-minute unplug-and-replug pause within the washer soak window', () => {
+    const resumed = read(paidSession(), 1, [RUNNING, ...minutes(11, IDLE), RUNNING]);
+    expect(resumed).toMatchObject({ status: 'running', deliveredMinutes: 13, idleMinutes: 0 });
+  });
+
+  it('caps repeated 11-minute pauses so a resident is never charged for an idle cycle', () => {
+    const firstPause = read(paidSession(), 1, [RUNNING, ...minutes(11, IDLE), RUNNING]);
+    const secondPause = read(firstPause, 2, [...minutes(11, IDLE), RUNNING]);
+    expect(secondPause).toMatchObject({
+      status: 'ended',
+      endReason: 'machine-stopped',
+      deliveredMinutes: 13,
+    });
+    expect(settle(secondPause).refundPaise).toBeGreaterThan(1000);
+  });
+
+  it('prevents stretching a wash past boughtMinutes by pausing and resuming', () => {
+    const stretched = read(paidSession(), 1, [
+      ...minutes(20, RUNNING),
+      ...minutes(11, IDLE),
+      ...minutes(20, RUNNING),
+    ]);
+    expect(stretched).toMatchObject({
+      status: 'ended',
+      endReason: 'completed',
+      deliveredMinutes: 40,
+    });
+    expect(stretched.samples.length).toBe(40);
+  });
+
+  it('stops a machine that only draws current every 12th minute and refunds unresumed time', () => {
+    const pulsing = [
+      RUNNING,
+      ...minutes(11, IDLE),
+      RUNNING,
+      ...minutes(11, IDLE),
+      RUNNING,
+      ...minutes(11, IDLE),
+      RUNNING,
+    ];
+    const result = read(paidSession(), 1, pulsing);
+    expect(result).toMatchObject({
+      status: 'ended',
+      endReason: 'machine-stopped',
+      deliveredMinutes: 13,
+    });
+    expect(settle(result)).toEqual({ keptPaise: 650, refundPaise: 1350 });
   });
 
   it('tells a machine that never ran from one that stopped', () => {

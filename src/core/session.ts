@@ -25,6 +25,7 @@ export interface Session {
   readonly boughtMinutes: number;
   readonly deliveredMinutes: number;
   readonly idleMinutes: number;
+  readonly totalIdleMinutes?: number;
   readonly lastSeq: number;
   readonly samples: readonly number[];
   readonly createdAt: number;
@@ -60,6 +61,7 @@ export function createSession(input: NewSession): Session {
     status: 'created',
     deliveredMinutes: 0,
     idleMinutes: 0,
+    totalIdleMinutes: 0,
     lastSeq: 0,
     samples: [],
     lastSeenAt: input.createdAt,
@@ -89,17 +91,20 @@ function applySample(session: Session, milliamps: number, limits: MeterLimits): 
   const next = { ...session, samples: [...session.samples, milliamps] };
   const overload = Math.min(limits.overloadMilliamps, METER.absoluteMaxMilliamps);
   if (milliamps >= overload) return endSession(next, 'overload');
-  if (milliamps < limits.runMinMilliamps) return applyIdleMinute(next, limits.idleLimitMinutes);
+  if (milliamps < limits.runMinMilliamps) return applyIdleMinute(next, limits);
   const delivered = Math.min(next.boughtMinutes, next.deliveredMinutes + next.idleMinutes + 1);
   const running = { ...next, deliveredMinutes: delivered, idleMinutes: 0 };
   return delivered >= running.boughtMinutes ? endSession(running, 'completed') : running;
 }
 
-/** Counts a quiet minute; waits out soak/fill pauses up to the limit without charging them if the motor never resumes. */
-function applyIdleMinute(session: Session, idleLimitMinutes: number): Session {
-  const idle = { ...session, idleMinutes: session.idleMinutes + 1 };
-  const hitLimit = idle.idleMinutes >= idleLimitMinutes;
-  const hitCycleEnd = idle.deliveredMinutes + idle.idleMinutes >= idle.boughtMinutes;
+/** Counts a quiet minute; waits out soak/fill pauses up to single and total limits without charging unresumed minutes. */
+function applyIdleMinute(session: Session, limits: MeterLimits): Session {
+  const idleMinutes = session.idleMinutes + 1;
+  const totalIdleMinutes = (session.totalIdleMinutes ?? 0) + 1;
+  const idle = { ...session, idleMinutes, totalIdleMinutes };
+  const hitLimit =
+    idleMinutes >= limits.idleLimitMinutes || totalIdleMinutes >= limits.maxTotalIdleMinutes;
+  const hitCycleEnd = idle.deliveredMinutes + idleMinutes >= idle.boughtMinutes;
   if (!hitLimit && !hitCycleEnd) return idle;
   return endSession(idle, idle.deliveredMinutes > 0 ? 'machine-stopped' : 'never-started');
 }

@@ -210,6 +210,8 @@ describe('demo controls', () => {
             fromSeq: 1,
             runMinMa: 500,
             overloadMa: 6000,
+            idleLimitMin: 12,
+            maxTotalIdleMin: 16,
           }),
         }),
         report: (report) => {
@@ -269,6 +271,8 @@ describe('demo controls', () => {
                 fromSeq: 1,
                 runMinMa: 500,
                 overloadMa: 6000,
+                idleLimitMin: 12,
+                maxTotalIdleMin: 16,
               }),
             };
           },
