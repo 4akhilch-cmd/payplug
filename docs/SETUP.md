@@ -52,3 +52,7 @@ Redeploy after adding variables. Confirm `/api/health` returns `"gateway": "razo
    npm run razorpay:check -- --payment pay_test_xxx --refund-paise 400
    ```
    This sends the same ₹4.00 refund request twice with the same `X-Refund-Idempotency` header and confirms only one refund exists in Razorpay.
+
+## 6. Match each machine's configured minutes to its real programme length
+
+PayPlug meters active minutes, not wash programmes. If a machine's normal wash finishes in 30 minutes while `minutes` is set to 40, the resident will receive a partial refund for the 10 unused minutes. Before putting a machine into service, time its normal cycle and set `minutes` (and `pricePaise`) for that machine in `src/core/machines.ts` to match its real programme length.

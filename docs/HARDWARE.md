@@ -1,6 +1,6 @@
 # Hardware, Cost and Scale
 
-> **Status (23 Dec 2026):** No physical PayPlug box has been assembled or wired to mains yet. The firmware (`firmware/sketch.ino`) was retested on 23 Dec 2026 in the Wokwi ESP32 simulator against `https://payplug-baloon.vercel.app` with TLS root-CA verification ON (Wash 1: 20 of 40 minutes, slider to 0, settled `machine-stopped` with ₹10.00 refunded; Wash 2: started at 0, resumed under normal load, then max current triggered `OVERLOAD`, relay cut, and server settled). Everything below is the engineering design and verified retail bill of materials for building physical units.
+> **Status (23 Dec 2026):** No physical PayPlug box has been assembled or wired to mains yet. The firmware (`firmware/sketch.ino`) was retested on 23 Dec 2026 in the Wokwi ESP32 simulator against `https://payplug-baloon.vercel.app` with TLS root-CA verification ON (Wash 1: 20 of 40 minutes, slider to 0, settled `machine-stopped` with ₹10.00 refunded; Wash 2: normal load, then max current triggered `OVERLOAD`, relay cut at 11 of 40 minutes, and server settled with ₹14.50 refunded). Everything below is the engineering design and verified retail bill of materials for building physical units.
 
 ## Wiring table (matches `firmware/sketch.ino`)
 
