@@ -10,7 +10,7 @@ import { SlidingWindowRateLimiter } from '../../src/lib/ratelimit';
 import { sessionQuerySchema } from '../../src/lib/schemas';
 import { createServerDeps } from '../../src/lib/server-deps';
 import { createUpstashStore } from '../../src/lib/upstash-store';
-import { FULL_WASH, JAM, MACHINE } from './helpers';
+import { FULL_WASH, JAM, MACHINE, minutes } from './helpers';
 
 const noFetch: FetchLike = () => Promise.reject(new Error('no network'));
 const RAZORPAY = {
@@ -50,6 +50,59 @@ describe('API in sandbox mode', () => {
     expect(await backend.getMachineSession(MACHINE)).toBeNull();
     expect((await backend.getLedger()).entries).toHaveLength(1);
     await expect(backend.getSession('missing')).rejects.toThrow('HTTP 404');
+  });
+
+  it('guards /api/health-report with OWNER_TOKEN and reports drift and repeated early stops', async () => {
+    const api = createApi({ MIN_SAMPLE_MS: '0', OWNER_TOKEN: 'owner-secret' }, noFetch);
+    const backend = createApiBackend(direct(api));
+    expect((await api(new Request(`http://test/api/health-report?id=${MACHINE}`))).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await api(
+          new Request(`http://test/api/health-report?id=${MACHINE}`, {
+            headers: { 'x-owner-token': 'wrong' },
+          }),
+        )
+      ).status,
+    ).toBe(401);
+
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const runs = [
+      minutes(40, 1800),
+      [...minutes(20, 2600), ...minutes(5, 0)],
+      [...minutes(18, 2700), JAM],
+      [...minutes(16, 2800), ...minutes(5, 0)],
+    ];
+    for (const samples of runs) {
+      const order = await backend.createOrder(MACHINE);
+      const session = await backend.confirmPayment(await backend.simulatePayment(order.orderId));
+      await backend.report(
+        await signReport(boxKey, { machineId: MACHINE, sessionId: session.id, seq: 1, samples }),
+      );
+    }
+
+    const res = await api(
+      new Request(`http://test/api/health-report?id=${MACHINE}`, {
+        headers: { authorization: 'Bearer owner-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const report = (await res.json()) as {
+      washes: number;
+      deliveredMinutes: number;
+      refundedMinutes: number;
+      warnings: string[];
+      refundsByCause: Record<string, number>;
+    };
+    expect(report.washes).toBe(4);
+    expect(report.deliveredMinutes).toBe(94);
+    expect(report.refundedMinutes).toBe(66);
+    expect(report.refundsByCause['overload']).toBeGreaterThan(0);
+    expect(report.refundsByCause['machine-stopped']).toBeGreaterThan(0);
+    expect(report.warnings.some((w) => w.includes('drifted'))).toBe(true);
+    expect(report.warnings.some((w) => w.includes('Cut short repeatedly'))).toBe(true);
   });
 
   it('rejects readings claimed faster than wall-clock time allows', async () => {

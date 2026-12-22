@@ -18,6 +18,7 @@ const SERVER_ENV_KEYS = [
   'KV_REST_API_URL',
   'KV_REST_API_TOKEN',
   'DEVICE_KEY',
+  'OWNER_TOKEN',
 ] as const;
 
 /** Hydrates server-only env vars from `.env` files without overriding shell env. */

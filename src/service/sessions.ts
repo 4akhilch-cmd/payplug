@@ -7,6 +7,7 @@ import { STORAGE } from '../config';
 import { toLedgerRecord } from '../core/ledger';
 import { applySilence, isActive, type EndReason, type Session } from '../core/session';
 import { settle } from '../core/settlement';
+import { recordMachineHealth } from './health';
 import { appendToLedger } from './ledger';
 import { withLock } from './lock';
 import { ServiceError, type ServiceDeps } from './ports';
@@ -71,6 +72,7 @@ async function settleSession(
       settledAt: deps.now(),
     }),
   );
+  await recordMachineHealth(deps.store, session, endReason, settlement.refundPaise);
   return { ...session, status: 'settled', settlement, refundId };
 }
 

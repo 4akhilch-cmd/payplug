@@ -39,6 +39,20 @@ export const METER = {
   idleLimitMinutes: 5,
 } as const;
 
+/** Deterministic rules for machine health warnings (no AI). */
+export const HEALTH = {
+  /** Minimum washes with running current before checking drift. */
+  minDriftWashes: 4,
+  /** Number of recent washes compared against the earlier baseline. */
+  recentWindow: 3,
+  /** Percentage current drift from baseline that triggers a warning. */
+  driftPercent: 25,
+  /** Number of recent washes inspected for repeated early stops. */
+  cutShortWindow: 5,
+  /** Early stops inside the window that trigger a warning. */
+  cutShortMin: 3,
+} as const;
+
 /** Payment limits. */
 export const MONEY = {
   /** Razorpay rejects refunds below INR 1.00. */
