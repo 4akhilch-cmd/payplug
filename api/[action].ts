@@ -40,6 +40,15 @@ function handleHealthReport(env: Env, deps: ReturnType<typeof createServerDeps>,
   return getMachineHealth(deps.store, query.id);
 }
 
+async function handleReceipt(deps: ReturnType<typeof createServerDeps>, id: string, hash?: string) {
+  const session = await loadSession(deps, id);
+  return verifyLedgerReceipt(deps.store, {
+    sessionId: session.id,
+    index: session.ledgerIndex ?? null,
+    hash: hash ?? session.ledgerHash ?? null,
+  });
+}
+
 /** Builds the API for the given environment. */
 export function createApi(env: Env, fetchFn: FetchLike): WebHandler {
   const deps = createServerDeps(env, fetchFn);
@@ -57,14 +66,7 @@ export function createApi(env: Env, fetchFn: FetchLike): WebHandler {
     confirm: post(proofSchema, (proof) => backend.confirmPayment(proof)),
     session: get(sessionQuerySchema, ({ id }) => backend.getSession(id)),
     machine: get(sessionQuerySchema, ({ id }) => backend.getMachineSession(id)),
-    receipt: get(receiptQuerySchema, async ({ id, hash }) => {
-      const session = await loadSession(deps, id);
-      return verifyLedgerReceipt(deps.store, {
-        sessionId: session.id,
-        index: session.ledgerIndex ?? null,
-        hash: hash ?? session.ledgerHash ?? null,
-      });
-    }),
+    receipt: get(receiptQuerySchema, ({ id, hash }) => handleReceipt(deps, id, hash)),
     'health-report': { method: 'GET', handle: (request) => handleHealthReport(env, deps, request) },
     ledger: get(z.object({}), () => backend.getLedger()),
     poll: post(challengeSchema, (challenge) => backend.poll(challenge)),

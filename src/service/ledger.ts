@@ -89,8 +89,7 @@ export async function verifyLedgerReceipt(
   const actualHash = entry?.hash ?? null;
   const valid =
     brokenAt === null &&
-    entry !== undefined &&
-    entry.record.sessionId === input.sessionId &&
+    entry?.record.sessionId === input.sessionId &&
     input.hash !== null &&
     actualHash === input.hash;
   return {

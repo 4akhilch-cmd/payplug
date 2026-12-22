@@ -15,17 +15,24 @@ export interface ReceiptProps {
 
 const SHORT_HASH = 10;
 
+function ReceiptIds({ session }: { readonly session: Session }): ReactElement {
+  const { refundId, ledgerIndex, ledgerHash } = session;
+  const hasLedger = ledgerIndex !== undefined && ledgerIndex !== null && Boolean(ledgerHash);
+  return (
+    <>
+      {refundId && <p className="receipt-id">Refund {refundId}</p>}
+      {hasLedger && ledgerHash && (
+        <p className="receipt-id">
+          Ledger #{ledgerIndex + 1} · {ledgerHash.slice(0, SHORT_HASH)}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Shows what was paid, delivered and refunded. */
 export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
-  const {
-    boughtMinutes,
-    deliveredMinutes,
-    endReason,
-    paidPaise,
-    refundId,
-    ledgerIndex,
-    ledgerHash,
-  } = session;
+  const { boughtMinutes, deliveredMinutes, endReason, paidPaise } = session;
   return (
     <div className="receipt">
       <p className="receipt-reason">{endReason && END_REASON_TEXT[endReason]}</p>
@@ -52,12 +59,7 @@ export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
           <dd>{formatRupees(0)}</dd>
         </div>
       </dl>
-      {refundId && <p className="receipt-id">Refund {refundId}</p>}
-      {ledgerIndex != null && ledgerHash && (
-        <p className="receipt-id">
-          Ledger #{ledgerIndex + 1} · {ledgerHash.slice(0, SHORT_HASH)}
-        </p>
-      )}
+      <ReceiptIds session={session} />
     </div>
   );
 }
