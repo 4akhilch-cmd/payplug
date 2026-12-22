@@ -6,7 +6,7 @@ PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel 
 
 - **Live demo:** https://payplug-baloon.vercel.app (no login; press "Watch a wash get cut short")
 - **Demo video:** VIDEO_URL
-- **ESP32 simulation:** WOKWI_URL
+- **ESP32 simulation:** https://wokwi.com/projects/484127084479303681
 
 ![PayPlug running a wash](docs/screenshot.png)
 
@@ -66,15 +66,15 @@ The box never decides about money. It sends raw readings, and the server counts 
 
 ## What is real and what is simulated
 
-| Part                                      | Status                                                                                                                                                                                                                                                                            |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                                                                                                                                                                 |
-| Washer on the demo page                   | Simulated in the browser                                                                                                                                                                                                                                                          |
-| ESP32                                     | Real firmware, verified in the Wokwi simulator against `https://payplug-baloon.vercel.app` (22 Dec 2026: ₹20 paid, unlocked, 16 of 40 min counted at 1955 mA, slider moved to 0, settled as `machine-stopped`, box locked). Wokwi is a simulator; no physical board has been used |
-| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                                                                                                                                                                 |
-| Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                                                                                                                                                                 |
-| Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                                                                                                                                                                    |
-| Razorpay                                  | Orders, checkout, webhook and refunds are written and tested against a fake server. They have not been run with real test keys yet                                                                                                                                                |
+| Part                                      | Status                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                                                                                                                                                                                                                                                  |
+| Washer on the demo page                   | Simulated in the browser                                                                                                                                                                                                                                                                                                                                           |
+| ESP32                                     | Real firmware, verified in the Wokwi simulator against `https://payplug-baloon.vercel.app` (22 Dec 2026, using the earlier wire layout with the same electrical connections: ₹20 simulated payment, unlocked, 16 of 40 min counted at 1955 mA, slider moved to 0, settled as `machine-stopped`, box locked). Wokwi is a simulator; no physical board has been used |
+| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                                                                                                                                                                                                                                                  |
+| Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                                                                                                                                                                                                                                                  |
+| Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                                                                                                                                                                                                                                                     |
+| Razorpay                                  | Orders, checkout, webhook and refunds are written and tested against a fake server. They have not been run with real test keys yet                                                                                                                                                                                                                                 |
 
 **Changed since Round 1:** the deck proposed MQTT. The box now polls over HTTPS instead, so there is no broker to run and every message goes through the same signature checks. The offline Bluetooth unlock from the deck is not built.
 
@@ -85,7 +85,7 @@ The box never decides about money. It sends raw readings, and the server counts 
 You need Node.js 22 or newer.
 
 ```bash
-git clone REPO_URL
+git clone https://github.com/4akhilch-cmd/payplug
 cd payplug
 npm install
 npm run dev
@@ -142,7 +142,7 @@ This runs lint, a duplicate-code check, type checks, unit tests, a build, and br
 | `api/[action].ts` | All endpoints, as one Vercel function                          |
 | `firmware/`       | ESP32 sketch and Wokwi circuit                                 |
 
-More detail: [design decisions](docs/DECISIONS.md), [security](SECURITY.md), [Round 1 deck](docs/round1/PayPlug_Baloon_R1.pdf).
+More detail: [design decisions](docs/DECISIONS.md), [hardware, cost & scale](docs/HARDWARE.md), [security](SECURITY.md), [Round 1 deck](docs/round1/PayPlug_Baloon_R1.pdf).
 
 ## Credits
 
