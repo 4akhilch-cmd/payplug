@@ -114,12 +114,21 @@ export async function getSession(deps: ServiceDeps, id: string): Promise<Session
   return withMachine(deps, session.machineId, () => refreshLocked(deps, id));
 }
 
+async function activeOrNull(load: () => Promise<Session>): Promise<Session | null> {
+  try {
+    const session = await load();
+    return isActive(session) ? session : null;
+  } catch (error) {
+    if (error instanceof ServiceError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /** The wash that may use the machine right now. Caller holds the machine lock. */
 export async function findActive(deps: ServiceDeps, machineId: string): Promise<Session | null> {
   const id = await deps.store.get(machineKey(machineId));
   if (id === null) return null;
-  const session = await refreshLocked(deps, id);
-  return isActive(session) ? session : null;
+  return activeOrNull(() => refreshLocked(deps, id));
 }
 
 /** Returns the wash currently active on a machine, or `null` when idle. */
@@ -129,6 +138,5 @@ export async function getMachineSession(
 ): Promise<Session | null> {
   const id = await deps.store.get(machineKey(machineId));
   if (id === null) return null;
-  const session = await getSession(deps, id);
-  return isActive(session) ? session : null;
+  return activeOrNull(() => getSession(deps, id));
 }

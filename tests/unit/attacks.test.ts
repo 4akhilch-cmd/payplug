@@ -179,4 +179,42 @@ describe('adversarial attacks: hostile network', () => {
     expect(await backend.report(seq1)).toEqual({ run: true, deliveredMinutes: 4 });
     expect(await backend.report(seq1)).toEqual({ run: true, deliveredMinutes: 4 });
   });
+
+  it('verifies a saved resident receipt even after the 7-day session record is gone', async () => {
+    const world = createWorld();
+    const paid = await world.pay();
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    await world.backend.report(
+      await signReport(boxKey, {
+        machineId: MACHINE,
+        sessionId: paid.id,
+        seq: 1,
+        samples: minutes(40, RUNNING),
+      }),
+    );
+    const settled = await world.backend.getSession(paid.id);
+    await world.store.remove(`session:${paid.id}`);
+    const check = await verifyLedgerReceipt(world.store, {
+      sessionId: paid.id,
+      index: null,
+      hash: settled.ledgerHash ?? null,
+    });
+    expect(check).toMatchObject({ valid: true, ledgerIndex: 0, actualHash: settled.ledgerHash });
+
+    const api = createApi({}, noFetch);
+    const missingNoHash = await api(new Request('http://localhost/api/receipt?id=missing'));
+    expect(missingNoHash.status).toBe(404);
+    const missingWithHash = await api(
+      new Request(`http://localhost/api/receipt?id=missing&hash=${'a'.repeat(64)}`),
+    );
+    expect(missingWithHash.status).toBe(200);
+    expect(await missingWithHash.json()).toMatchObject({ valid: false, ledgerIndex: null });
+  });
+
+  it('does not brick a machine if its session key expires before the machine pointer', async () => {
+    const world = createWorld();
+    await world.store.set(`machine:${MACHINE}`, 'evicted-session-id');
+    expect(await world.backend.getMachineSession(MACHINE)).toBeNull();
+    expect((await world.poll(MACHINE, 'n-after-evict')).unlock).toBeNull();
+  });
 });

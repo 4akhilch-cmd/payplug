@@ -22,7 +22,6 @@ import { getMachineHealth } from '../src/service/health';
 import { verifyLedgerReceipt } from '../src/service/ledger';
 import { handleWebhook } from '../src/service/payments';
 import { ServiceError } from '../src/service/ports';
-import { loadSession } from '../src/service/sessions';
 
 function readOwnerToken(request: Request): string {
   const auth = request.headers.get('authorization');
@@ -41,11 +40,16 @@ function handleHealthReport(env: Env, deps: ReturnType<typeof createServerDeps>,
 }
 
 async function handleReceipt(deps: ReturnType<typeof createServerDeps>, id: string, hash?: string) {
-  const session = await loadSession(deps, id);
+  const raw = await deps.store.get(`session:${id}`);
+  const session =
+    raw === null
+      ? null
+      : (JSON.parse(raw) as { ledgerIndex?: number | null; ledgerHash?: string | null });
+  if (session === null && hash === undefined) throw new ServiceError(404, 'Wash not found.');
   return verifyLedgerReceipt(deps.store, {
-    sessionId: session.id,
-    index: session.ledgerIndex ?? null,
-    hash: hash ?? session.ledgerHash ?? null,
+    sessionId: id,
+    index: session?.ledgerIndex ?? null,
+    hash: hash ?? session?.ledgerHash ?? null,
   });
 }
 

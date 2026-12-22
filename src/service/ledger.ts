@@ -85,7 +85,10 @@ export async function verifyLedgerReceipt(
   },
 ): Promise<ReceiptCheck> {
   const { entries, brokenAt } = await getLedger(store);
-  const entry = input.index === null ? undefined : entries[input.index];
+  const foundIndex =
+    input.index ?? entries.findIndex((item) => item.record.sessionId === input.sessionId);
+  const ledgerIndex = foundIndex >= 0 ? foundIndex : null;
+  const entry = ledgerIndex === null ? undefined : entries[ledgerIndex];
   const actualHash = entry?.hash ?? null;
   const valid =
     brokenAt === null &&
@@ -95,7 +98,7 @@ export async function verifyLedgerReceipt(
   return {
     sessionId: input.sessionId,
     valid,
-    ledgerIndex: input.index,
+    ledgerIndex,
     expectedHash: input.hash,
     actualHash,
   };

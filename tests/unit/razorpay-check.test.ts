@@ -108,7 +108,7 @@ describe('razorpay-check', () => {
     expect(result.summary).toContain('FAIL');
   });
 
-  it('fails cleanly when Razorpay returns an HTTP error or mismatched order', async () => {
+  it('fails cleanly when Razorpay returns an HTTP error, mismatched order, or tiny refund', async () => {
     const failingFetch: FetchLike = () => Promise.resolve(jsonReply({ error: 'bad' }, 401));
     const result = await runRazorpayCheck({
       keyId: 'rzp_test_123',
@@ -117,10 +117,42 @@ describe('razorpay-check', () => {
     });
     expect(result.ok).toBe(false);
     expect(result.summary).not.toContain('secret_abc');
+
+    const { fetchFn } = fakeRazorpayServer();
+    const tiny = await runRazorpayCheck({
+      keyId: 'rzp_test_123',
+      keySecret: 'secret_abc',
+      paymentId: 'pay_test_99',
+      refundPaise: 50,
+      fetchFn,
+    });
+    expect(tiny.ok).toBe(false);
+    expect(tiny.summary).toContain('100 paise');
+
+    const defaulted = await runRazorpayCheck({
+      keyId: 'rzp_test_123',
+      keySecret: 'secret_abc',
+      paymentId: 'pay_test_100',
+      fetchFn,
+    });
+    expect(defaulted).toMatchObject({ ok: true, refundCount: 1 });
+
+    const badReadBack: FetchLike = (_url, init) => {
+      if (init?.method === 'POST')
+        return Promise.resolve(jsonReply({ id: 'o1', amount: 2000, currency: 'INR' }));
+      return Promise.resolve(jsonReply({ id: 'o1', amount: 9999, currency: 'INR' }));
+    };
+    const mismatch = await runRazorpayCheck({
+      keyId: 'rzp_test_123',
+      keySecret: 'secret_abc',
+      fetchFn: badReadBack,
+    });
+    expect(mismatch.ok).toBe(false);
   });
 
   it('parses CLI flags for payment and refund amount', () => {
     expect(parseRazorpayCheckArgs([])).toEqual({});
+    expect(parseRazorpayCheckArgs(['--refund-paise', 'nope'])).toEqual({});
     expect(parseRazorpayCheckArgs(['--payment', 'pay_1', '--refund-paise', '400'])).toEqual({
       paymentId: 'pay_1',
       refundPaise: 400,
