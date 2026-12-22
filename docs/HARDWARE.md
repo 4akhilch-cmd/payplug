@@ -98,6 +98,10 @@ The prototype works for a handful of machines on Vercel + Upstash. At **1,000 ma
 
 ### 3. Storage: append-only SQL ledger instead of full-list Redis reads
 
-- The prototype stores the ledger in one Redis list and reads the entire list (`LRANGE ledger 0 -1`) on every append and audit.
-- At 1,000 machines × 6 washes/day = **6,000 ledger entries/day** = **2.19 million entries/year**. At ~500 bytes/entry, that is **~1.1 GB/year**. Reading the whole list on every write fails within weeks.
-- Production moves sessions and the ledger to **PostgreSQL** with an indexed `ledger(seq BIGSERIAL PRIMARY KEY, session_id UNIQUE, prev_hash, hash, ...)` table so each append only reads the single latest row (`O(1)`), keeps Redis only for short-lived machine locks, and anchors daily tip hashes to immutable storage (e.g. S3 Object Lock) so even a full database rewrite is detectable.
+- The live deployment (`https://payplug-baloon.vercel.app`, `bom1` Mumbai region) uses Upstash Redis free tier (**500,000 commands/month**, Mumbai) via `KV_REST_API_*`.
+- **Upstash command budget (current code):**
+  - **Idle box poll (`POST /api/poll`, every 5 s):** 4–5 Redis commands (3 lock commands + `GET machine:<id>`, plus `GET session:<id>` if a previous settled session id is stored). One idle box polls 12×/min ≈ 48–60 commands/min.
+  - **Open idle browser tab (`GET /api/machine?id=`, every 5 s when visible, 0 when hidden):** 1–2 commands per poll (12–24 commands/min visible; **0 commands/min** when tab is hidden).
+  - **One full 40-minute wash (10 report batches + order + confirm + unlock + settle):** ~89 device/server commands (`createOrder` 2, `confirmPayment` 9, `pollDevice` 6, 10× `reportReadings` 60, `settle` ledger + health 12) + ~32 active-wash browser polls (every 500 ms) ≈ **121 commands/wash** → ~4,100 washes/month within the 500,000-command free tier if boxes aren't left polling idle 24/7.
+- At 1,000 machines × 6 washes/day = **6,000 ledger entries/day** = **2.19 million entries/year**. At ~500 bytes/entry, that is **~1.1 GB/year**. Reading the whole list on audit fails at scale.
+- Production moves sessions and the ledger to **PostgreSQL** with an indexed `ledger(seq BIGSERIAL PRIMARY KEY, session_id UNIQUE, prev_hash, hash, ...)` table, keeps Redis only for short-lived machine locks, and anchors daily tip hashes to immutable storage (e.g. S3 Object Lock).

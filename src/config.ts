@@ -97,8 +97,11 @@ export const TWIN = {
   maxBackoffTicks: 4,
 } as const;
 
-/** Browser polling interval for session progress. */
+/** Browser polling interval for session progress during an active wash. */
 export const SESSION_POLL_MS = 500;
+
+/** Browser polling interval in connected mode while no wash is active. */
+export const IDLE_POLL_MS = 5000;
 
 /** The machine simulated in Wokwi. */
 export const WOKWI_MACHINE = 'WASHER-01';

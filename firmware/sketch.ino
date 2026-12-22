@@ -30,7 +30,7 @@ const int RELAY_PIN = 26;
 const int SENSOR_PIN = 34;  // Slide pot in Wokwi, ACS712 output on real hardware
 
 const uint32_t MINUTE_MS = 1000;  // Demo time: one wash minute per second
-const uint32_t POLL_MS = 2000;
+const uint32_t POLL_MS = 5000;
 const uint32_t ACK_LIMIT_MS = 12000;  // Stop before the server's 15 s timeout
 const size_t BATCH_SIZE = 4;
 const size_t MAX_OUTBOX = 4;

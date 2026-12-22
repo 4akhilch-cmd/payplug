@@ -186,6 +186,32 @@ describe('App with a separate ESP32', () => {
     expect(screen.queryByText('Reconnecting to server…')).toBeNull();
   });
 
+  it('pauses connected polling while the tab is hidden and resumes on visibilitychange', async () => {
+    let machineCalls = 0;
+    const fetchFn = (path: string): Promise<Response> => {
+      if (path.startsWith('/api/machine')) {
+        machineCalls += 1;
+        return Promise.resolve(Response.json(null));
+      }
+      if (path.startsWith('/api/health')) {
+        return Promise.resolve(Response.json({ ok: true, gateway: 'sandbox', persistent: true }));
+      }
+      return Promise.resolve(Response.json({ entries: [], brokenAt: null }));
+    };
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    render(<App setup={createConnectedDemo('WASHER-01', fetchFn)} />);
+    await pass(6000);
+    expect(machineCalls).toBe(0);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+    });
+    expect(machineCalls).toBe(1);
+  });
+
   it('shows an error when the server is down', async () => {
     const fetchFn = (): Promise<Response> => Promise.reject(new Error('Server is offline'));
     render(<App setup={createConnectedDemo('WASHER-01', fetchFn)} />);
