@@ -21,6 +21,7 @@
     "device": "tsx scripts/device.ts",
     "provision": "tsx scripts/provision.ts",
     "razorpay:check": "tsx scripts/razorpay-check.ts",
+    "replay": "tsx scripts/replay.ts",
     "summary": "node scripts/summary.mjs",
     "dupes": "jscpd --config .jscpd.json"
   },
