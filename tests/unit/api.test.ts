@@ -259,11 +259,41 @@ describe('Razorpay', () => {
     expect(calls).toHaveLength(2);
     const [url, init] = calls[1]!;
     expect(url).toBe('https://api.razorpay.com/v1/payments/pay_1/refund');
-    expect(init?.body).toBe('{"amount":2000}');
+    expect(init?.body).toBe('{"amount":2000,"speed":"normal"}');
     expect(init?.headers).toMatchObject({
       'X-Refund-Idempotency': `refund-${order.sessionId}`,
       Authorization: `Basic ${btoa('rzp_test_abc:secret')}`,
     });
+
+    // Real Razorpay refund starts pending, then transitions via refund.processed / refund.failed webhooks
+    expect((await backend.getSession(order.sessionId)).refundStatus).toBe('pending');
+    const processed = JSON.stringify({
+      event: 'refund.processed',
+      payload: { refund: { entity: { id: 'rzp_2' } } },
+    });
+    expect(
+      (
+        await api(
+          postTo('webhook', processed, {
+            'x-razorpay-signature': await hmacHex('hook', processed),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await backend.getSession(order.sessionId)).refundStatus).toBe('processed');
+
+    const failed = JSON.stringify({
+      event: 'refund.failed',
+      payload: { refund: { entity: { id: 'rzp_2' } } },
+    });
+    expect(
+      (
+        await api(
+          postTo('webhook', failed, { 'x-razorpay-signature': await hmacHex('hook', failed) }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await backend.getSession(order.sessionId)).refundStatus).toBe('failed');
   });
 
   it('checks checkout signatures with the key secret', async () => {

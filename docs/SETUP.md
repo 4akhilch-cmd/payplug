@@ -25,7 +25,7 @@ This creates one ₹20 test order, reads it back, and prints `PASS` or `FAIL` wi
 1. In the Razorpay Dashboard (Test Mode), go to **Account & Settings → Webhooks → Add New Webhook**.
 2. Set **Webhook URL** to `https://payplug-baloon.vercel.app/api/webhook` (or your own deployment's `/api/webhook`).
 3. Set a strong **Secret** and save the same value as `RAZORPAY_WEBHOOK_SECRET` in Vercel (or `.env.local`).
-4. Subscribe to **Active Event**: `payment.captured`.
+4. Subscribe to **Active Events**: `payment.captured`, `refund.processed`, and `refund.failed`.
 
 ## 4. Set environment variables in Vercel (or `.env.local`)
 

@@ -278,3 +278,53 @@ describe('Razorpay checkout', () => {
     }
   });
 });
+
+describe('Receipt refund status', () => {
+  const baseSession = {
+    id: 's1',
+    machineId: 'WASHER-01',
+    orderId: 'o1',
+    paymentId: 'p1',
+    status: 'settled' as const,
+    paidPaise: 2000,
+    boughtMinutes: 40,
+    deliveredMinutes: 32,
+    idleMinutes: 0,
+    lastSeq: 1,
+    samples: [],
+    createdAt: 0,
+    lastSeenAt: 0,
+    endReason: 'machine-stopped' as const,
+    settlement: { keptPaise: 1600, refundPaise: 400 },
+    refundId: 'rfnd_1',
+  };
+
+  it('shows the 5-7 working day wait only for real Razorpay refunds, and flags failed refunds', async () => {
+    const { Receipt } = await import('../../src/components/Receipt');
+    const { rerender } = render(
+      <Receipt
+        session={{ ...baseSession, gateway: 'razorpay', refundStatus: 'pending' }}
+        settlement={baseSession.settlement}
+      />,
+    );
+    expect(screen.getByText(/Refund started\. Banks usually take 5-7 working days\./)).toBeTruthy();
+
+    rerender(
+      <Receipt
+        session={{ ...baseSession, gateway: 'sandbox', refundStatus: 'processed' }}
+        settlement={baseSession.settlement}
+      />,
+    );
+    expect(screen.getByText(/no money moves/i)).toBeTruthy();
+    expect(screen.queryByText(/5-7 working days/)).toBeNull();
+
+    rerender(
+      <Receipt
+        session={{ ...baseSession, gateway: 'razorpay', refundStatus: 'failed' }}
+        settlement={baseSession.settlement}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Refund failed');
+    expect(screen.queryByText(/back to you/i)).toBeNull();
+  });
+});

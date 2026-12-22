@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { API } from '../config';
 import { verifyHmac } from '../core/crypto';
-import type { CapturedPayment } from '../service/payments';
+import type { WebhookEvent } from '../service/payments';
 import type { PaymentGateway } from '../service/ports';
 import type { FetchLike } from './fetch-like';
 
@@ -26,6 +26,15 @@ const capturedEventSchema = z.object({
   }),
 });
 
+const refundEventSchema = z.object({
+  event: z.union([z.literal('refund.processed'), z.literal('refund.failed')]),
+  payload: z.object({
+    refund: z.object({
+      entity: z.object({ id: z.string().min(1) }),
+    }),
+  }),
+});
+
 /** Keys from the Razorpay dashboard. */
 export interface RazorpayOptions {
   readonly keyId: string;
@@ -35,19 +44,25 @@ export interface RazorpayOptions {
 }
 
 /** Reads a webhook body; returns `null` for events PayPlug doesn't use. */
-export function parseCapturedEvent(rawBody: string): CapturedPayment | null {
+export function parseWebhookEvent(rawBody: string): WebhookEvent | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawBody);
   } catch {
     return null;
   }
-  const event = capturedEventSchema.safeParse(parsed);
-  if (!event.success) return null;
-  const { id, order_id: orderId, amount } = event.data.payload.payment.entity;
-  return amount === undefined
-    ? { orderId, paymentId: id }
-    : { orderId, paymentId: id, amountPaise: amount };
+  const captured = capturedEventSchema.safeParse(parsed);
+  if (captured.success) {
+    const { id, order_id: orderId, amount } = captured.data.payload.payment.entity;
+    return amount === undefined
+      ? { kind: 'payment.captured', orderId, paymentId: id }
+      : { kind: 'payment.captured', orderId, paymentId: id, amountPaise: amount };
+  }
+  const refund = refundEventSchema.safeParse(parsed);
+  if (refund.success) {
+    return { kind: refund.data.event, refundId: refund.data.payload.refund.entity.id };
+  }
+  return null;
 }
 
 /** Builds the Razorpay gateway. */
@@ -82,7 +97,7 @@ export function createRazorpayGateway(options: RazorpayOptions): PaymentGateway 
     refund: ({ paymentId, amountPaise, idempotencyKey }) =>
       create(
         `/payments/${encodeURIComponent(paymentId)}/refund`,
-        { amount: amountPaise },
+        { amount: amountPaise, speed: 'normal' },
         { 'X-Refund-Idempotency': idempotencyKey },
       ),
   };

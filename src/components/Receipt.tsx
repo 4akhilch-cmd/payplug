@@ -31,6 +31,43 @@ function ReceiptIds({ session }: { readonly session: Session }): ReactElement {
   );
 }
 
+function refundWaitNote(session: Session, refundPaise: number): string | null {
+  if (refundPaise === 0) return null;
+  if (session.gateway !== 'razorpay') return 'Simulated refund — no money moves.';
+  if (session.refundStatus === 'processed') return 'Refund processed to your UPI account.';
+  return 'Refund started. Banks usually take 5-7 working days.';
+}
+
+function RefundHeadline({
+  session,
+  refundPaise,
+}: {
+  readonly session: Session;
+  readonly refundPaise: number;
+}): ReactElement {
+  if (session.refundStatus === 'failed') {
+    return (
+      <>
+        <p className="receipt-refund">
+          <strong>{formatRupees(refundPaise)}</strong> refund failed
+        </p>
+        <p className="receipt-id" role="alert">
+          Refund failed. Show refund ID {session.refundId ?? session.id} to the owner.
+        </p>
+      </>
+    );
+  }
+  const waitNote = refundWaitNote(session, refundPaise);
+  return (
+    <>
+      <p className="receipt-refund">
+        <strong>{formatRupees(refundPaise)}</strong> back to you
+      </p>
+      {waitNote && <p className="receipt-id">{waitNote}</p>}
+    </>
+  );
+}
+
 /** Shows what was paid, delivered and refunded. */
 export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
   const { boughtMinutes, deliveredMinutes, endReason, machineId, paidPaise } = session;
@@ -38,9 +75,7 @@ export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
   return (
     <div className="receipt">
       <p className="receipt-reason">{endReason && END_REASON_TEXT[endReason]}</p>
-      <p className="receipt-refund">
-        <strong>{formatRupees(settlement.refundPaise)}</strong> back to you
-      </p>
+      <RefundHeadline session={session} refundPaise={settlement.refundPaise} />
       <dl>
         <div>
           <dt>Paid</dt>

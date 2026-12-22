@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { constantTimeEqual } from '../src/core/crypto';
 import { createRouter, get, post, readText, type WebHandler } from '../src/lib/http';
-import { parseCapturedEvent } from '../src/lib/razorpay-gateway';
+import { parseWebhookEvent } from '../src/lib/razorpay-gateway';
 import {
   challengeSchema,
   orderSchema,
@@ -81,7 +81,7 @@ export function createApi(env: Env, fetchFn: FetchLike): WebHandler {
         const signature = request.headers.get('x-razorpay-signature') ?? '';
         await handleWebhook(deps, await readText(request), {
           signature,
-          parse: parseCapturedEvent,
+          parse: parseWebhookEvent,
         });
         return { ok: true };
       },

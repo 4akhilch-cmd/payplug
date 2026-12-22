@@ -57,6 +57,11 @@ async function sendRefund(
   });
 }
 
+function initialRefundStatus(refundId: string | null, gateway: string): Session['refundStatus'] {
+  if (refundId === null) return null;
+  return gateway === 'razorpay' ? 'pending' : 'processed';
+}
+
 /** Settles a wash that has ended. */
 async function settleSession(
   deps: ServiceDeps,
@@ -65,6 +70,10 @@ async function settleSession(
 ): Promise<Session> {
   const settlement = settle(session);
   const refundId = await sendRefund(deps, session, settlement.refundPaise);
+  if (refundId !== null) {
+    await deps.store.set(`refund:${refundId}`, session.id, STORAGE.sessionTtlSeconds);
+  }
+  const refundStatus = initialRefundStatus(refundId, deps.gateway.name);
   const receipt = await appendToLedger(
     deps.store,
     toLedgerRecord(session, endReason, {
@@ -78,6 +87,7 @@ async function settleSession(
     status: 'settled',
     settlement,
     refundId,
+    refundStatus,
     ledgerIndex: receipt.index,
     ledgerHash: receipt.hash,
   };

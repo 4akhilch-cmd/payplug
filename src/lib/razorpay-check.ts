@@ -118,7 +118,7 @@ async function verifyIdempotentRefund(
   const path = `/payments/${encodeURIComponent(paymentId)}/refund`;
   const req = {
     method: 'POST',
-    body: { amount: refundPaise },
+    body: { amount: refundPaise, speed: 'normal' },
     headers: { 'X-Refund-Idempotency': idempotencyKey },
   };
   const first = refundSchema.parse(await client.call(path, req));

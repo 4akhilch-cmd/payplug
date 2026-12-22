@@ -14,12 +14,16 @@ export type EndReason =
 /** Where a wash is in its life. */
 export type SessionStatus = 'created' | 'paid' | 'running' | 'ended' | 'settled';
 
+/** Lifecycle state of a gateway refund. */
+export type RefundStatus = 'pending' | 'processed' | 'failed';
+
 /** One paid wash. */
 export interface Session {
   readonly id: string;
   readonly machineId: string;
   readonly orderId: string;
   readonly paymentId: string | null;
+  readonly gateway?: 'razorpay' | 'sandbox';
   readonly status: SessionStatus;
   readonly paidPaise: number;
   readonly boughtMinutes: number;
@@ -36,6 +40,7 @@ export interface Session {
   readonly endReason: EndReason | null;
   readonly settlement: Settlement | null;
   readonly refundId: string | null;
+  readonly refundStatus?: RefundStatus | null;
   readonly ledgerIndex?: number | null;
   readonly ledgerHash?: string | null;
 }
@@ -43,7 +48,7 @@ export interface Session {
 /** What is known when an order is created. */
 export type NewSession = Pick<
   Session,
-  'id' | 'machineId' | 'orderId' | 'paidPaise' | 'boughtMinutes' | 'createdAt'
+  'id' | 'machineId' | 'orderId' | 'paidPaise' | 'boughtMinutes' | 'createdAt' | 'gateway'
 >;
 
 /** How long to wait for a silent device, plus the minimum wall-clock pace per sample. */
@@ -68,6 +73,7 @@ export function createSession(input: NewSession): Session {
     endReason: null,
     settlement: null,
     refundId: null,
+    refundStatus: null,
   };
 }
 

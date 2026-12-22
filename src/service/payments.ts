@@ -5,7 +5,13 @@
  */
 import { STORAGE } from '../config';
 import { getMachineProfile } from '../core/machines';
-import { createSession, endSession, markPaid, type Session } from '../core/session';
+import {
+  createSession,
+  endSession,
+  markPaid,
+  type RefundStatus,
+  type Session,
+} from '../core/session';
 import { ServiceError, type GatewayName, type PaymentProof, type ServiceDeps } from './ports';
 import {
   claimMachine,
@@ -34,6 +40,7 @@ export async function createOrder(deps: ServiceDeps, machineId: string): Promise
     id,
     machineId,
     orderId,
+    gateway: deps.gateway.name,
     paidPaise: machine.pricePaise,
     boughtMinutes: machine.minutes,
     createdAt: deps.now(),
@@ -92,11 +99,28 @@ export async function simulatePayment(deps: ServiceDeps, orderId: string): Promi
   return deps.gateway.simulatePayment(orderId);
 }
 
-/** The one event PayPlug acts on, already checked for shape. */
-export interface CapturedPayment {
-  readonly orderId: string;
-  readonly paymentId: string;
-  readonly amountPaise?: number;
+/** Webhook events PayPlug acts on, already checked for shape. */
+export type WebhookEvent =
+  | {
+      readonly kind: 'payment.captured';
+      readonly orderId: string;
+      readonly paymentId: string;
+      readonly amountPaise?: number;
+    }
+  | { readonly kind: 'refund.processed' | 'refund.failed'; readonly refundId: string };
+
+async function recordRefundStatus(
+  deps: ServiceDeps,
+  refundId: string,
+  status: RefundStatus,
+): Promise<void> {
+  const id = await deps.store.get(`refund:${refundId}`);
+  if (id === null) return;
+  const { machineId } = await loadSession(deps, id);
+  await withMachine(deps, machineId, async () => {
+    const session = await loadSession(deps, id);
+    await saveSession(deps, { ...session, refundStatus: status });
+  });
 }
 
 /** Handles a webhook; the caller passes the raw body so the signature can be checked. */
@@ -105,12 +129,21 @@ export async function handleWebhook(
   rawBody: string,
   options: {
     readonly signature: string;
-    readonly parse: (body: string) => CapturedPayment | null;
+    readonly parse: (body: string) => WebhookEvent | null;
   },
 ): Promise<void> {
   if (!(await deps.gateway.verifyWebhook(rawBody, options.signature))) {
     throw new ServiceError(401, 'Webhook signature is not valid.');
   }
-  const payment = options.parse(rawBody);
-  if (payment) await recordPayment(deps, payment.orderId, payment.paymentId, payment.amountPaise);
+  const event = options.parse(rawBody);
+  if (!event) return;
+  if (event.kind === 'payment.captured') {
+    await recordPayment(deps, event.orderId, event.paymentId, event.amountPaise);
+    return;
+  }
+  await recordRefundStatus(
+    deps,
+    event.refundId,
+    event.kind === 'refund.processed' ? 'processed' : 'failed',
+  );
 }
