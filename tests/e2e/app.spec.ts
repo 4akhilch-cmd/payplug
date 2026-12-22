@@ -1,5 +1,9 @@
+import { spawn } from 'node:child_process';
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+
+const TSX_CLI = path.resolve('node_modules/tsx/dist/cli.mjs');
 
 async function expectAccessible(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
@@ -33,4 +37,37 @@ test('connected mode pays through the real API', async ({ page }, info) => {
   await page.getByRole('button', { name: /^Pay ₹20/ }).click();
   await expect(page.getByText('Paid. Unlocking the machine…')).toBeVisible();
   await expectAccessible(page);
+});
+
+test('separate device process unlocks and refunds ₹4.00 when unplugged at minute 32', async ({
+  page,
+  baseURL,
+}, info) => {
+  const machineId = `PROC-${info.project.name}-${String(Date.now())}`;
+  const child = spawn(
+    process.execPath,
+    [
+      TSX_CLI,
+      'scripts/device.ts',
+      '--server',
+      baseURL ?? 'http://127.0.0.1:4173',
+      '--machine',
+      machineId,
+      '--pull-at',
+      '32',
+      '--tick-ms',
+      '120',
+    ],
+    { stdio: 'ignore' },
+  );
+  try {
+    await page.goto(`/?machine=${machineId}`);
+    await page.getByRole('button', { name: /^Pay ₹20/ }).click();
+    const phone = page.getByLabel("Resident's phone");
+    await expect(phone.getByText('32 of 40 min')).toBeVisible({ timeout: 25_000 });
+    await expect(phone.getByText('₹4.00')).toBeVisible();
+    await expect(page.getByText('Every entry checks out.')).toBeVisible();
+  } finally {
+    child.kill();
+  }
 });

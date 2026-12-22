@@ -93,6 +93,17 @@ npm run dev
 
 Open http://localhost:5173. No keys are needed.
 
+### Run a separate device process
+
+To run the PayPlug box as its own Node process talking to the real `/api/poll` and `/api/report` endpoints over HTTP:
+
+```bash
+npm run dev
+npm run device -- --server http://localhost:5173 --machine WASHER-01
+```
+
+Open `http://localhost:5173/?machine=WASHER-01` and pay. While the device runs, press `p` to pull the plug, `j` to jam, `c` to cut or restore power, `r` to repair, or `q` to quit. Add `--pull-at 32` for a scripted unplug at minute 32.
+
 ### Run the ESP32
 
 1. Open the Wokwi link above, or create an ESP32 project on [wokwi.com](https://wokwi.com) and copy in the three files from `firmware/`.

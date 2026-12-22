@@ -79,6 +79,11 @@ export const SESSION_POLL_MS = 500;
 /** The machine simulated in Wokwi. */
 export const WOKWI_MACHINE = 'WASHER-01';
 
+/** Defaults for the standalone device CLI process. */
+export const DEVICE_CLI = {
+  defaultServer: 'http://localhost:5173',
+} as const;
+
 /**
  * Public on purpose: it belongs to the simulated machines, whose source is open.
  * A real device gets its own secret at installation (see `deviceKeyFor`).
