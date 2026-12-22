@@ -48,6 +48,11 @@ function reportText(report: Omit<DeviceReport, 'signature'>): string {
   );
 }
 
+/** Derives a machine's unique box key from the server master key. */
+export function deriveBoxKey(masterKey: string, machineId: string): Promise<string> {
+  return hmacHex(masterKey, machineId);
+}
+
 /** Signs an unlock for one device challenge. */
 export async function signUnlock(
   key: string,

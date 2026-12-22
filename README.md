@@ -116,12 +116,12 @@ Open `http://localhost:5173/?machine=WASHER-01` and pay. While the device runs, 
 
 Copy `.env.example` to `.env.local`, or set the same names in Vercel.
 
-| Variable                                                                                         | Effect                                                                  |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`                                                         | Uses Razorpay test mode. Live keys are refused                          |
-| `RAZORPAY_WEBHOOK_SECRET`                                                                        | Accepts `payment.captured` at `/api/webhook`                            |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Keeps washes across restarts. Without either pair, storage is in memory |
-| `DEVICE_KEY`                                                                                     | Replaces the public demo key. Set the same value in the firmware        |
+| Variable                                                                                         | Effect                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`                                                         | Uses Razorpay test mode. Live keys are refused                                                                                                                                          |
+| `RAZORPAY_WEBHOOK_SECRET`                                                                        | Accepts `payment.captured` at `/api/webhook`                                                                                                                                            |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Keeps washes across restarts. Without either pair, storage is in memory                                                                                                                 |
+| `DEVICE_KEY`                                                                                     | Master secret used to derive each box's key (`HMAC-SHA256(DEVICE_KEY, machineId)`). Run `npm run provision -- --machine WASHER-01` to print a box's `BOX_KEY` for `firmware/sketch.ino` |
 
 ## Tests
 

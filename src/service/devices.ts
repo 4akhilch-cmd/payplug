@@ -4,6 +4,7 @@
  */
 import { applyReadings, exceedsElapsedTime, isActive } from '../core/session';
 import {
+  deriveBoxKey,
   signUnlock,
   verifyReport,
   type Challenge,
@@ -41,7 +42,8 @@ export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promi
     return started;
   });
   if (session === null) return { unlock: null };
-  const unlock = await signUnlock(deps.deviceKey, challenge, {
+  const boxKey = await deriveBoxKey(deps.deviceKey, challenge.machineId);
+  const unlock = await signUnlock(boxKey, challenge, {
     sessionId: session.id,
     minutes: session.boughtMinutes - session.deliveredMinutes,
     fromSeq: session.lastSeq + 1,
@@ -54,7 +56,8 @@ export async function reportReadings(
   deps: ServiceDeps,
   report: DeviceReport,
 ): Promise<ReportReply> {
-  if (!(await verifyReport(deps.deviceKey, report))) {
+  const boxKey = await deriveBoxKey(deps.deviceKey, report.machineId);
+  if (!(await verifyReport(boxKey, report))) {
     throw new ServiceError(401, 'Report signature is not valid.');
   }
   return withMachine(deps, report.machineId, async () => {

@@ -34,7 +34,7 @@
 
 ## Signed text
 
-HMAC-SHA256 as lower-case hex, with the device key.
+HMAC-SHA256 as lower-case hex, signed with the box's per-machine key `HMAC-SHA256(DEVICE_KEY, machineId)` (print via `npm run provision -- --machine <id>`).
 
 - Unlock: `unlock|machineId|nonce|sessionId|minutes|fromSeq`
 - Report: `report|machineId|sessionId|seq|sample,sample,…`

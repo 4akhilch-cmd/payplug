@@ -4,6 +4,7 @@
  * `/api/poll` and `/api/report` endpoints over HTTP.
  */
 import { DEMO_DEVICE_KEY, DEVICE_CLI, TWIN, WOKWI_MACHINE } from '../config';
+import { deriveBoxKey } from '../core/protocol';
 import { createApiBackend } from '../lib/api-client';
 import type { FetchLike } from '../lib/fetch-like';
 import { newId } from '../lib/server-deps';
@@ -119,7 +120,7 @@ export function createDeviceRunner(options: DeviceRunnerOptions): DeviceRunner {
   const tag = `[${args.machine}]`;
   const twin = new WasherTwin({
     machineId: args.machine,
-    deviceKey: args.deviceKey,
+    deviceKey: () => deriveBoxKey(args.deviceKey, args.machine),
     link: createApiBackend(fetchFn, args.server),
     newNonce: newId,
     random: options.random ?? Math.random,

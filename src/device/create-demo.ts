@@ -5,6 +5,7 @@
  */
 import { DEMO_DEVICE_KEY, TIMEOUT, TWIN } from '../config';
 import type { LedgerEntry } from '../core/ledger';
+import { deriveBoxKey } from '../core/protocol';
 import { createApiBackend } from '../lib/api-client';
 import type { FetchLike } from '../lib/fetch-like';
 import { MemoryStore } from '../lib/memory-store';
@@ -54,7 +55,7 @@ export function createBrowserDemo(now: () => number = Date.now): DemoSetup {
     createTwin: (onEvent) =>
       new WasherTwin({
         machineId,
-        deviceKey: DEMO_DEVICE_KEY,
+        deviceKey: () => deriveBoxKey(DEMO_DEVICE_KEY, machineId),
         link: backend,
         newNonce: newId,
         random: Math.random,

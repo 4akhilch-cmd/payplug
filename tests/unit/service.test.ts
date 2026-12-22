@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEMO_DEVICE_KEY, STORAGE, TIMEOUT } from '../../src/config';
-import { signReport, verifyUnlock } from '../../src/core/protocol';
+import { deriveBoxKey, signReport, verifyUnlock } from '../../src/core/protocol';
 import { createSandboxGateway } from '../../src/lib/sandbox-gateway';
 import { createBackend } from '../../src/service/backend';
 import { withLock } from '../../src/service/lock';
@@ -13,7 +13,9 @@ describe('a paid wash', () => {
     const challenge = { machineId: MACHINE, nonce: 'nonce-1' };
     const { unlock } = await world.backend.poll(challenge);
     expect(unlock).toMatchObject({ sessionId: session.id, minutes: 40, fromSeq: 1 });
-    expect(await verifyUnlock(DEMO_DEVICE_KEY, challenge, unlock!)).toBe(true);
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    expect(boxKey).toBe('d5605afd72339cde4e5f23b2122c84321689da0c4e8d11b9681280cdbcb52315');
+    expect(await verifyUnlock(boxKey, challenge, unlock!)).toBe(true);
 
     expect(await world.report(session, 1, FULL_WASH)).toBe(false);
     const settled = await world.backend.getSession(session.id);
@@ -195,13 +197,14 @@ describe('money safety', () => {
       const paid = await instA.confirmPayment(proof);
       const { unlock } = await instB.poll({ machineId: MACHINE, nonce: `n${String(i)}` });
       expect(unlock?.sessionId).toBe(paid.id);
-      const r1 = await signReport(DEMO_DEVICE_KEY, {
+      const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+      const r1 = await signReport(boxKey, {
         machineId: MACHINE,
         sessionId: paid.id,
         seq: 1,
         samples: minutes(20, RUNNING),
       });
-      const r2 = await signReport(DEMO_DEVICE_KEY, {
+      const r2 = await signReport(boxKey, {
         machineId: MACHINE,
         sessionId: paid.id,
         seq: 2,
@@ -240,8 +243,9 @@ describe('money safety', () => {
     const paid = await timed.confirmPayment(await timed.simulatePayment(order.orderId));
     await timed.poll({ machineId: MACHINE, nonce: 'n1' });
 
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
     // Reordered batch (seq 2 before seq 1) -> 409
-    const seq2 = await signReport(DEMO_DEVICE_KEY, {
+    const seq2 = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: paid.id,
       seq: 2,
@@ -251,7 +255,7 @@ describe('money safety', () => {
 
     // Minutes claimed faster than wall-clock time allows (20 samples in 1000ms at 400ms/min) -> 400
     now += 1000;
-    const tooFast = await signReport(DEMO_DEVICE_KEY, {
+    const tooFast = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: paid.id,
       seq: 1,
@@ -261,7 +265,7 @@ describe('money safety', () => {
 
     // Valid seq 1 after enough time + duplicate seq 1 is idempotent
     now += 2000;
-    const seq1 = await signReport(DEMO_DEVICE_KEY, {
+    const seq1 = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: paid.id,
       seq: 1,
@@ -276,7 +280,7 @@ describe('money safety', () => {
 
     // Silence settles the wash; reconnect after settlement returns run:false and changes nothing
     now += 20_000;
-    const seq3 = await signReport(DEMO_DEVICE_KEY, {
+    const seq3 = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: paid.id,
       seq: 3,
@@ -300,6 +304,37 @@ describe('refusals', () => {
     await expect(world.backend.getSession('nope')).rejects.toMatchObject({ status: 404 });
   });
 
+  it('prevents a box with WASHER-01 key from polling or reporting as WASHER-02', async () => {
+    const world = createWorld();
+    const order = await world.backend.createOrder('WASHER-02');
+    const session = await world.backend.confirmPayment(
+      await world.backend.simulatePayment(order.orderId),
+    );
+    const washer1Key = await deriveBoxKey(DEMO_DEVICE_KEY, 'WASHER-01');
+    const washer2Key = await deriveBoxKey(DEMO_DEVICE_KEY, 'WASHER-02');
+    const challenge = { machineId: 'WASHER-02', nonce: 'cross-machine' };
+    const { unlock } = await world.backend.poll(challenge);
+    expect(unlock).not.toBeNull();
+    expect(await verifyUnlock(washer1Key, challenge, unlock!)).toBe(false);
+    expect(await verifyUnlock(washer2Key, challenge, unlock!)).toBe(true);
+
+    const forgedReport = await signReport(washer1Key, {
+      machineId: 'WASHER-02',
+      sessionId: session.id,
+      seq: 1,
+      samples: [RUNNING],
+    });
+    await expect(world.backend.report(forgedReport)).rejects.toMatchObject({ status: 401 });
+
+    const validReport = await signReport(washer2Key, {
+      machineId: 'WASHER-02',
+      sessionId: session.id,
+      seq: 1,
+      samples: [RUNNING],
+    });
+    expect(await world.backend.report(validReport)).toEqual({ run: true, deliveredMinutes: 1 });
+  });
+
   it('refuses reports with a bad signature or for another machine', async () => {
     const world = createWorld();
     const session = await world.pay();
@@ -307,7 +342,8 @@ describe('refusals', () => {
     await expect(world.backend.report({ ...report, signature: 'bad' })).rejects.toMatchObject({
       status: 401,
     });
-    const elsewhere = await signReport(DEMO_DEVICE_KEY, { ...report, machineId: 'WASHER-02' });
+    const washer2Key = await deriveBoxKey(DEMO_DEVICE_KEY, 'WASHER-02');
+    const elsewhere = await signReport(washer2Key, { ...report, machineId: 'WASHER-02' });
     await expect(world.backend.report(elsewhere)).rejects.toMatchObject({ status: 403 });
   });
 

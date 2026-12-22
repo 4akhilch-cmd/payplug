@@ -19,6 +19,7 @@
     "check": "npm run lint && npm run dupes && npm run typecheck && npm run test:coverage && npm run build && npm run e2e",
     "demo": "playwright test --config=demo.config.ts",
     "device": "tsx scripts/device.ts",
+    "provision": "tsx scripts/provision.ts",
     "summary": "node scripts/summary.mjs",
     "dupes": "jscpd --config .jscpd.json"
   },

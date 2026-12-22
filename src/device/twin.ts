@@ -27,7 +27,8 @@ export interface TwinEvent {
 /** What the twin needs from outside. */
 export interface TwinOptions {
   readonly machineId: string;
-  readonly deviceKey: string;
+  /** The box's own HMAC key (or an async resolver for keyless demo mode). */
+  readonly deviceKey: string | (() => Promise<string>);
   readonly link: DeviceLink;
   readonly newNonce: () => string;
   readonly random: () => number;
@@ -139,8 +140,9 @@ export class WasherTwin {
 
   /** Starts a job if the unlock was signed for the current challenge. */
   private async accept(unlock: Unlock): Promise<boolean> {
-    const { deviceKey, machineId, newNonce } = this.options;
-    if (!(await verifyUnlock(deviceKey, { machineId, nonce: this.nonce }, unlock))) return false;
+    const { machineId, newNonce } = this.options;
+    const key = await this.boxKey();
+    if (!(await verifyUnlock(key, { machineId, nonce: this.nonce }, unlock))) return false;
     this.nonce = newNonce();
     this.lastUnlock = unlock;
     this.job = {
@@ -184,14 +186,19 @@ export class WasherTwin {
   }
 
   private async sealBatch(job: Job): Promise<Job> {
-    const { deviceKey, machineId } = this.options;
-    const report = await signReport(deviceKey, {
+    const { machineId } = this.options;
+    const report = await signReport(await this.boxKey(), {
       machineId,
       sessionId: job.unlock.sessionId,
       seq: job.seq,
       samples: job.unsent,
     });
     return { ...job, seq: job.seq + 1, unsent: [], outbox: [...job.outbox, report] };
+  }
+
+  private boxKey(): Promise<string> {
+    const { deviceKey } = this.options;
+    return typeof deviceKey === 'string' ? Promise.resolve(deviceKey) : deviceKey();
   }
 
   /** Sends queued signed batches strictly in order, retrying with backoff on temporary errors. */

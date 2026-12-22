@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApi } from '../../api/[action]';
 import { DEMO_DEVICE_KEY } from '../../src/config';
 import { hmacHex } from '../../src/core/crypto';
-import { signReport } from '../../src/core/protocol';
+import { deriveBoxKey, signReport } from '../../src/core/protocol';
 import { createApiBackend } from '../../src/lib/api-client';
 import type { FetchLike } from '../../src/lib/fetch-like';
 import { createRouter, get, type WebHandler } from '../../src/lib/http';
@@ -38,7 +38,8 @@ describe('API in sandbox mode', () => {
     expect((await backend.getMachineSession(MACHINE))?.id).toBe(session.id);
     const { unlock } = await backend.poll({ machineId: MACHINE, nonce: 'nonce-1' });
     expect(unlock?.sessionId).toBe(session.id);
-    const report = await signReport(DEMO_DEVICE_KEY, {
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const report = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: session.id,
       seq: 1,
@@ -55,7 +56,8 @@ describe('API in sandbox mode', () => {
     const backend = createApiBackend(direct(createApi({}, noFetch)));
     const order = await backend.createOrder(MACHINE);
     const session = await backend.confirmPayment(await backend.simulatePayment(order.orderId));
-    const report = await signReport(DEMO_DEVICE_KEY, {
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const report = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: session.id,
       seq: 1,
@@ -183,7 +185,8 @@ describe('Razorpay', () => {
     const badJsonSig = { 'x-razorpay-signature': await hmacHex('hook', badJson) };
     expect((await api(postTo('webhook', badJson, badJsonSig))).status).toBe(200);
 
-    const report = await signReport(DEMO_DEVICE_KEY, {
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const report = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: order.sessionId,
       seq: 1,

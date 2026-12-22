@@ -4,7 +4,8 @@
 
 | Threat                                  | Defence                                                                                  |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Free wash with a made-up unlock         | Unlocks carry an HMAC-SHA256 signature made with the device key                          |
+| Free wash with a made-up unlock         | Unlocks carry an HMAC-SHA256 signature made with the box's per-machine derived key       |
+| Cross-machine impersonation             | Each box holds only `HMAC-SHA256(DEVICE_KEY, machineId)`, never the master key           |
 | Free wash by replaying an old unlock    | The signature covers a random challenge the box uses once                                |
 | Fake usage reports                      | Each batch of readings is signed and numbered; repeats are ignored                       |
 | Fake payment                            | Checkout and webhook signatures are verified on the server, over the raw webhook body    |
@@ -20,7 +21,7 @@ Keys are read only on the server. `/api/health` shows which services are on, nev
 
 ## Known limits of this prototype
 
-- The default device key is public, because the simulated device's source is public. Set `DEVICE_KEY` for anything real. All boxes share one key for now; production needs one per box.
+- The default master `DEVICE_KEY` is public so the keyless demo works. Set a private `DEVICE_KEY` in production and provision each box with `npm run provision -- --machine <id>`.
 - The firmware doesn't check the server's TLS certificate. Unlocks and reports are still authenticated by their signatures, but readings aren't private.
 - Someone with physical access can bypass the relay, or run another load through the box. The current range narrows this but doesn't remove it.
 - The ledger shows edits to part of the history. An owner who rewrites every entry and hash needs to be caught by an outside copy of the latest hash, which isn't built.

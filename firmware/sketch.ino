@@ -22,8 +22,9 @@ const char *WIFI_SSID = "Wokwi-GUEST";
 const char *WIFI_PASSWORD = "";
 const char *SERVER_URL = "https://payplug-baloon.vercel.app";
 const char *MACHINE_ID = "WASHER-01";
-// Public demo key. A real box gets its own secret (server env: DEVICE_KEY).
-const char *DEVICE_KEY = "payplug-public-demo-device-key";
+// Per-box key derived from master DEVICE_KEY via: npm run provision -- --machine WASHER-01
+// Default below is derived from DEMO_DEVICE_KEY ("payplug-public-demo-device-key") for WASHER-01.
+const char *BOX_KEY = "d5605afd72339cde4e5f23b2122c84321689da0c4e8d11b9681280cdbcb52315";
 
 const int RELAY_PIN = 26;
 const int SENSOR_PIN = 34;  // Slide pot in Wokwi, ACS712 output on real hardware
@@ -84,9 +85,9 @@ String hmacHex(const String &message) {
   const mbedtls_md_info_t *sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
   const size_t blockSize = 64;
   uint8_t key[blockSize] = {0};
-  size_t keyLength = strlen(DEVICE_KEY);
-  if (keyLength > blockSize) mbedtls_md(sha256, (const uint8_t *)DEVICE_KEY, keyLength, key);
-  else memcpy(key, DEVICE_KEY, keyLength);
+  size_t keyLength = strlen(BOX_KEY);
+  if (keyLength > blockSize) mbedtls_md(sha256, (const uint8_t *)BOX_KEY, keyLength, key);
+  else memcpy(key, BOX_KEY, keyLength);
 
   std::vector<uint8_t> inner(blockSize + message.length());
   uint8_t outer[blockSize + 32];

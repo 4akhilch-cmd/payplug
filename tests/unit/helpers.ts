@@ -1,5 +1,5 @@
 import { DEMO_DEVICE_KEY, WASH } from '../../src/config';
-import { signReport } from '../../src/core/protocol';
+import { deriveBoxKey, signReport } from '../../src/core/protocol';
 import type { Session } from '../../src/core/session';
 import { MemoryStore } from '../../src/lib/memory-store';
 import { createSandboxGateway } from '../../src/lib/sandbox-gateway';
@@ -66,8 +66,9 @@ export function createWorld(): World {
       return backend.confirmPayment(await backend.simulatePayment(order.orderId));
     },
     report: async (session, seq, samples) => {
+      const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, session.machineId);
       const body = { machineId: session.machineId, sessionId: session.id, seq, samples };
-      return (await backend.report(await signReport(DEMO_DEVICE_KEY, body))).run;
+      return (await backend.report(await signReport(boxKey, body))).run;
     },
   };
 }
