@@ -7,7 +7,9 @@
 | Free wash with a made-up unlock         | Unlocks carry an HMAC-SHA256 signature made with the box's per-machine derived key       |
 | Cross-machine impersonation             | Each box holds only `HMAC-SHA256(DEVICE_KEY, machineId)`, never the master key           |
 | Free wash by replaying an old unlock    | The signature covers a random challenge the box uses once                                |
-| Fake usage reports                      | Each batch of readings is signed and numbered; repeats are ignored                       |
+| Fake or reordered usage reports         | Each batch is signed, strictly sequenced (`seq === lastSeq + 1`), and wall-clock capped  |
+| Tampered unlock safety limits           | `runMinMa` and `overloadMa` are inside the signed unlock; firmware clamps to 16 A max    |
+| Owner analytics leak                    | `GET /api/health-report?id=` requires `OWNER_TOKEN` (constant-time compare)              |
 | Fake payment                            | Checkout and webhook signatures are verified on the server, over the raw webhook body    |
 | Changed or short payment                | The server sets the price; underpaid webhooks are refused with 400                       |
 | Free wash at pickup timeout             | Handing out an unlock transitions the wash to running with a fresh heartbeat timestamp   |
@@ -25,6 +27,7 @@ Keys are read only on the server. `/api/health` shows which services are on, nev
 - The firmware doesn't check the server's TLS certificate. Unlocks and reports are still authenticated by their signatures, but readings aren't private.
 - Someone with physical access can bypass the relay, or run another load through the box. The current range narrows this but doesn't remove it.
 - The ledger shows edits to part of the history. An owner who rewrites every entry and hash needs to be caught by an outside copy of the latest hash, which isn't built.
+- `POST /api/poll` is unauthenticated so a booting box can request an unlock with a fresh random nonce. A hostile caller polling a paid machine can advance its status from `paid` to `running` (shortening the silence timeout from 60 s to 15 s) without being able to forge reports; authenticating poll requests with `HMAC(boxKey, "poll|machineId|nonce")` is a straightforward next step.
 - The ledger and wash endpoints have no login. They hold no personal data, only machine ids, amounts and payment ids.
 - The rate limit is kept in memory per server instance.
 
