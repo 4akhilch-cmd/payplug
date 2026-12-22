@@ -185,6 +185,7 @@ void askForUnlock() {
   JsonDocument body, reply;
   body["machineId"] = MACHINE_ID;
   body["nonce"] = nonce;
+  body["signature"] = hmacHex(String("poll|") + MACHINE_ID + "|" + nonce);
   int status = postJson("/api/poll", body, reply);
   if (status != 200) {
     Serial.printf("Poll failed: %d\n", status);

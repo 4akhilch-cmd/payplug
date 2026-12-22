@@ -7,9 +7,10 @@ import { applyReadings, exceedsElapsedTime, isActive } from '../core/session';
 import {
   deriveBoxKey,
   signUnlock,
+  verifyPoll,
   verifyReport,
-  type Challenge,
   type DeviceReport,
+  type SignedPoll,
   type Unlock,
 } from '../core/protocol';
 import { ServiceError, type ServiceDeps } from './ports';
@@ -34,9 +35,13 @@ export interface ReportReply {
 }
 
 /** Signs an unlock for the paid wash on this machine, if there is one. */
-export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promise<PollReply> {
-  const session = await withMachine(deps, challenge.machineId, async () => {
-    const active = await findActive(deps, challenge.machineId);
+export async function pollDevice(deps: ServiceDeps, poll: SignedPoll): Promise<PollReply> {
+  const boxKey = await deriveBoxKey(deps.deviceKey, poll.machineId);
+  if (!(await verifyPoll(boxKey, poll))) {
+    throw new ServiceError(401, 'Poll signature is not valid.');
+  }
+  const session = await withMachine(deps, poll.machineId, async () => {
+    const active = await findActive(deps, poll.machineId);
     if (active?.status !== 'paid') return active;
     const now = deps.now();
     const started = {
@@ -49,9 +54,8 @@ export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promi
     return started;
   });
   if (session === null) return { unlock: null };
-  const machine = getMachineProfile(challenge.machineId);
-  const boxKey = await deriveBoxKey(deps.deviceKey, challenge.machineId);
-  const unlock = await signUnlock(boxKey, challenge, {
+  const machine = getMachineProfile(poll.machineId);
+  const unlock = await signUnlock(boxKey, poll, {
     sessionId: session.id,
     minutes: session.boughtMinutes - session.deliveredMinutes,
     fromSeq: session.lastSeq + 1,

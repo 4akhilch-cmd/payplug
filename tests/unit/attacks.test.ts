@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createApi } from '../../api/[action]';
 import { DEMO_DEVICE_KEY, METER } from '../../src/config';
 import { findBrokenEntry, type LedgerEntry } from '../../src/core/ledger';
-import { deriveBoxKey, signReport, signUnlock, verifyUnlock } from '../../src/core/protocol';
+import {
+  deriveBoxKey,
+  signPoll,
+  signReport,
+  signUnlock,
+  verifyUnlock,
+} from '../../src/core/protocol';
 import { createApiBackend } from '../../src/lib/api-client';
 import type { FetchLike } from '../../src/lib/fetch-like';
 import { LEDGER_KEY } from '../../src/service/ledger';
@@ -14,7 +20,7 @@ describe('adversarial attacks: hostile resident', () => {
   it('blocks unpaid orders from unlocking or running', async () => {
     const world = createWorld();
     const order = await world.backend.createOrder(MACHINE);
-    expect((await world.backend.poll({ machineId: MACHINE, nonce: 'n1' })).unlock).toBeNull();
+    expect((await world.poll(MACHINE, 'n1')).unlock).toBeNull();
     const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
     const report = await signReport(boxKey, {
       machineId: MACHINE,
@@ -23,6 +29,22 @@ describe('adversarial attacks: hostile resident', () => {
       samples: [RUNNING],
     });
     expect(await world.backend.report(report)).toEqual({ run: false, deliveredMinutes: 0 });
+  });
+
+  it('blocks strangers from polling a paid machine to force it into running state', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    const forgedPoll = {
+      machineId: MACHINE,
+      nonce: 'stranger-nonce',
+      signature: 'f'.repeat(64),
+    };
+    await expect(world.backend.poll(forgedPoll)).rejects.toMatchObject({ status: 401 });
+    const otherKey = await deriveBoxKey(DEMO_DEVICE_KEY, 'WASHER-02');
+    await expect(
+      world.backend.poll(await signPoll(otherKey, { machineId: MACHINE, nonce: 'wrong-key' })),
+    ).rejects.toMatchObject({ status: 401 });
+    expect((await world.backend.getSession(session.id)).status).toBe('paid');
   });
 
   it('blocks cross-machine price arbitrage (pay ₹15 charger, try to run ₹30 dryer)', async () => {

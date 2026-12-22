@@ -4,7 +4,13 @@
  * same signed protocol as the ESP32 firmware and decides nothing about money.
  */
 import { METER, TIMEOUT, TWIN } from '../config';
-import { signReport, verifyUnlock, type DeviceReport, type Unlock } from '../core/protocol';
+import {
+  signPoll,
+  signReport,
+  verifyUnlock,
+  type DeviceReport,
+  type Unlock,
+} from '../core/protocol';
 import type { DeviceLink } from '../service/backend';
 
 /** What the simulated machine looks like right now. */
@@ -172,7 +178,8 @@ export class WasherTwin {
 
   private async askForUnlock(): Promise<void> {
     const { link, machineId } = this.options;
-    const { unlock } = await link.poll({ machineId, nonce: this.nonce });
+    const poll = await signPoll(await this.boxKey(), { machineId, nonce: this.nonce });
+    const { unlock } = await link.poll(poll);
     if (unlock) await this.accept(unlock);
   }
 

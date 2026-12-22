@@ -25,7 +25,7 @@
 | `POST /api/simulate-payment` | `orderId`                                           | Signed proof; sandbox only                            |
 | `POST /api/confirm`          | `orderId, paymentId, signature`                     | The wash                                              |
 | `POST /api/webhook`          | Razorpay `payment.captured` (rejects short amounts) | `ok`                                                  |
-| `POST /api/poll`             | `machineId, nonce`                                  | Signed unlock or `null` (starts wash on first pickup) |
+| `POST /api/poll`             | `machineId, nonce, signature`                       | Signed unlock or `null` (starts wash on first pickup) |
 | `POST /api/report`           | `machineId, sessionId, seq, samples, signature`     | `run`, `deliveredMinutes`                             |
 | `GET /api/session?id=`       |                                                     | The wash                                              |
 | `GET /api/machine?id=`       |                                                     | Active wash on machine or null                        |
@@ -37,5 +37,6 @@
 
 HMAC-SHA256 as lower-case hex, signed with the box's per-machine key `HMAC-SHA256(DEVICE_KEY, machineId)` (print via `npm run provision -- --machine <id>`).
 
+- Poll: `poll|machineId|nonce`
 - Unlock: `unlock|machineId|nonce|sessionId|minutes|fromSeq|runMinMa|overloadMa`
 - Report: `report|machineId|sessionId|seq|sample,sample,…`

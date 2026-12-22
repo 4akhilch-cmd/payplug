@@ -20,7 +20,7 @@ export const simulateSchema = z.strictObject({ orderId: id });
 export const proofSchema = z.strictObject({ orderId: id, paymentId: id, signature });
 
 /** Body of `POST /api/poll`. */
-export const challengeSchema = z.strictObject({ machineId: id, nonce: id });
+export const challengeSchema = z.strictObject({ machineId: id, nonce: id, signature });
 
 /** Body of `POST /api/report`. */
 export const reportSchema = z.strictObject({

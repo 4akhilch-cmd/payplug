@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApi } from '../../api/[action]';
 import { DEMO_DEVICE_KEY } from '../../src/config';
 import { hmacHex } from '../../src/core/crypto';
-import { deriveBoxKey, signReport } from '../../src/core/protocol';
+import { deriveBoxKey, signPoll, signReport } from '../../src/core/protocol';
 import { createApiBackend } from '../../src/lib/api-client';
 import type { FetchLike } from '../../src/lib/fetch-like';
 import { createRouter, get, type WebHandler } from '../../src/lib/http';
@@ -36,9 +36,11 @@ describe('API in sandbox mode', () => {
     expect(order).toMatchObject({ gateway: 'sandbox', amountPaise: 2000 });
     const session = await backend.confirmPayment(await backend.simulatePayment(order.orderId));
     expect((await backend.getMachineSession(MACHINE))?.id).toBe(session.id);
-    const { unlock } = await backend.poll({ machineId: MACHINE, nonce: 'nonce-1' });
-    expect(unlock?.sessionId).toBe(session.id);
     const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const { unlock } = await backend.poll(
+      await signPoll(boxKey, { machineId: MACHINE, nonce: 'nonce-1' }),
+    );
+    expect(unlock?.sessionId).toBe(session.id);
     const report = await signReport(boxKey, {
       machineId: MACHINE,
       sessionId: session.id,

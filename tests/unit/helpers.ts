@@ -1,9 +1,10 @@
 import { DEMO_DEVICE_KEY, WASH } from '../../src/config';
-import { deriveBoxKey, signReport } from '../../src/core/protocol';
+import { deriveBoxKey, signPoll, signReport } from '../../src/core/protocol';
 import type { Session } from '../../src/core/session';
 import { MemoryStore } from '../../src/lib/memory-store';
 import { createSandboxGateway } from '../../src/lib/sandbox-gateway';
 import { createBackend, type Backend } from '../../src/service/backend';
+import type { PollReply } from '../../src/service/devices';
 import type { PaymentGateway, RefundRequest, ServiceDeps } from '../../src/service/ports';
 
 export const MACHINE = 'WASHER-01';
@@ -20,6 +21,8 @@ export interface World {
   readonly failRefunds: (fail: boolean) => void;
   /** Creates and pays an order. */
   readonly pay: () => Promise<Session>;
+  /** Sends a signed poll as the machine's box. */
+  readonly poll: (machineId: string, nonce: string) => Promise<PollReply>;
   /** Sends signed readings as the device. */
   readonly report: (session: Session, seq: number, samples: number[]) => Promise<boolean>;
 }
@@ -64,6 +67,10 @@ export function createWorld(): World {
     pay: async () => {
       const order = await backend.createOrder(MACHINE);
       return backend.confirmPayment(await backend.simulatePayment(order.orderId));
+    },
+    poll: async (machineId, nonce) => {
+      const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, machineId);
+      return backend.poll(await signPoll(boxKey, { machineId, nonce }));
     },
     report: async (session, seq, samples) => {
       const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, session.machineId);

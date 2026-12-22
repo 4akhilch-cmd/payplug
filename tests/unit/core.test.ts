@@ -6,7 +6,14 @@ import {
   type LedgerEntry,
   type LedgerRecord,
 } from '../../src/core/ledger';
-import { signReport, signUnlock, verifyReport, verifyUnlock } from '../../src/core/protocol';
+import {
+  signPoll,
+  signReport,
+  signUnlock,
+  verifyPoll,
+  verifyReport,
+  verifyUnlock,
+} from '../../src/core/protocol';
 import { applyReadings, createSession, markPaid, type Session } from '../../src/core/session';
 import { formatRupees, settle } from '../../src/core/settlement';
 import { IDLE, JAM, minutes, RUNNING } from './helpers';
@@ -47,6 +54,10 @@ describe('protocol', () => {
   const unlock = { sessionId: 's1', minutes: 40, fromSeq: 1, runMinMa: 500, overloadMa: 6000 };
 
   it('signs exactly the strings the firmware builds', async () => {
+    const poll = await signPoll(KEY, challenge);
+    expect(poll.signature).toBe(await hmacHex(KEY, 'poll|WASHER-01|nonce-1'));
+    expect(await verifyPoll(KEY, poll)).toBe(true);
+    expect(await verifyPoll('other', poll)).toBe(false);
     const signed = await signUnlock(KEY, challenge, unlock);
     expect(signed.signature).toBe(await hmacHex(KEY, 'unlock|WASHER-01|nonce-1|s1|40|1|500|6000'));
     const report = await signReport(KEY, {

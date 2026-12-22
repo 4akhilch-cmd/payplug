@@ -24,6 +24,11 @@ export interface Challenge {
   readonly nonce: string;
 }
 
+/** A signed poll request proving the box holds its per-machine key. */
+export interface SignedPoll extends Challenge {
+  readonly signature: string;
+}
+
 /** A batch of current readings, one per wash minute, in milliamps. */
 export interface DeviceReport {
   readonly machineId: string;
@@ -47,6 +52,11 @@ function unlockText(challenge: Challenge, unlock: Omit<Unlock, 'signature'>): st
   ].join('|');
 }
 
+/** The exact text signed for a poll request. */
+function pollText(challenge: Challenge): string {
+  return ['poll', challenge.machineId, challenge.nonce].join('|');
+}
+
 /** The exact text signed for a report. */
 function reportText(report: Omit<DeviceReport, 'signature'>): string {
   return ['report', report.machineId, report.sessionId, report.seq, report.samples.join(',')].join(
@@ -57,6 +67,16 @@ function reportText(report: Omit<DeviceReport, 'signature'>): string {
 /** Derives a machine's unique box key from the server master key. */
 export function deriveBoxKey(masterKey: string, machineId: string): Promise<string> {
   return hmacHex(masterKey, machineId);
+}
+
+/** Signs a poll challenge with the box's per-machine key. */
+export async function signPoll(key: string, challenge: Challenge): Promise<SignedPoll> {
+  return { ...challenge, signature: await hmacHex(key, pollText(challenge)) };
+}
+
+/** True when the poll was signed by the box holding `key`. */
+export function verifyPoll(key: string, poll: SignedPoll): Promise<boolean> {
+  return verifyHmac(key, pollText(poll), poll.signature);
 }
 
 /** Signs an unlock for one device challenge. */

@@ -3,7 +3,7 @@
  * One interface for "the PayPlug server". The browser demo runs it in memory;
  * the connected mode reaches the same functions through `/api`.
  */
-import type { Challenge, DeviceReport } from '../core/protocol';
+import type { DeviceReport, SignedPoll } from '../core/protocol';
 import type { Session } from '../core/session';
 import { pollDevice, reportReadings, type PollReply, type ReportReply } from './devices';
 import { getLedger, type LedgerView } from './ledger';
@@ -20,7 +20,7 @@ export interface HealthView {
 
 /** The calls a device makes. */
 export interface DeviceLink {
-  poll(challenge: Challenge): Promise<PollReply>;
+  poll(poll: SignedPoll): Promise<PollReply>;
   report(report: DeviceReport): Promise<ReportReply>;
 }
 

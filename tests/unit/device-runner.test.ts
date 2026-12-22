@@ -137,11 +137,12 @@ describe('createDeviceRunner', () => {
       write: (line) => lines.push(line),
     });
     const stop = runner.start();
-    await vi.advanceTimersByTimeAsync(200);
-    await Promise.all([runner.step(), runner.step()]);
-    await runner.step();
+    await vi.advanceTimersByTimeAsync(100);
     stop();
     vi.useRealTimers();
+    await Promise.all([runner.step(), runner.step()]);
+    await runner.step();
+    await runner.step();
     expect(lines.some((line) => line.includes('polling'))).toBe(true);
     expect(lines.some((line) => line.includes('error: down'))).toBe(true);
     expect(lines.some((line) => line.includes('error: offline'))).toBe(true);
