@@ -65,7 +65,7 @@ async function settleSession(
 ): Promise<Session> {
   const settlement = settle(session);
   const refundId = await sendRefund(deps, session, settlement.refundPaise);
-  await appendToLedger(
+  const receipt = await appendToLedger(
     deps.store,
     toLedgerRecord(session, endReason, {
       refundPaise: settlement.refundPaise,
@@ -73,7 +73,14 @@ async function settleSession(
     }),
   );
   await recordMachineHealth(deps.store, session, endReason, settlement.refundPaise);
-  return { ...session, status: 'settled', settlement, refundId };
+  return {
+    ...session,
+    status: 'settled',
+    settlement,
+    refundId,
+    ledgerIndex: receipt.index,
+    ledgerHash: receipt.hash,
+  };
 }
 
 /**

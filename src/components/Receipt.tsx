@@ -13,9 +13,19 @@ export interface ReceiptProps {
   readonly settlement: Settlement;
 }
 
+const SHORT_HASH = 10;
+
 /** Shows what was paid, delivered and refunded. */
 export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
-  const { boughtMinutes, deliveredMinutes, endReason, paidPaise, refundId } = session;
+  const {
+    boughtMinutes,
+    deliveredMinutes,
+    endReason,
+    paidPaise,
+    refundId,
+    ledgerIndex,
+    ledgerHash,
+  } = session;
   return (
     <div className="receipt">
       <p className="receipt-reason">{endReason && END_REASON_TEXT[endReason]}</p>
@@ -43,6 +53,11 @@ export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
         </div>
       </dl>
       {refundId && <p className="receipt-id">Refund {refundId}</p>}
+      {ledgerIndex != null && ledgerHash && (
+        <p className="receipt-id">
+          Ledger #{ledgerIndex + 1} · {ledgerHash.slice(0, SHORT_HASH)}
+        </p>
+      )}
     </div>
   );
 }

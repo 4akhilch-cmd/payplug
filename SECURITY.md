@@ -27,7 +27,7 @@ Keys are read only on the server. `/api/health` shows which services are on, nev
 - The default master `DEVICE_KEY` is public so the keyless demo works. Set a private `DEVICE_KEY` in production and provision each box with `npm run provision -- --machine <id>`.
 - The firmware doesn't check the server's TLS certificate. Unlocks and reports are still authenticated by their signatures, but readings aren't private.
 - Someone with physical access can bypass the relay, or run another load through the box. The current range narrows this but doesn't remove it.
-- The ledger shows edits to part of the history. An owner who rewrites every entry and hash needs to be caught by an outside copy of the latest hash, which isn't built.
+- The ledger shows edits to part of the history, and `GET /api/receipt?id=` catches a full ledger rewrite (even with recalculated valid hashes) whenever a resident checks a receipt hash they were already handed. This only helps for receipts already handed out; rewriting washes whose receipts no one kept still requires an external checkpoint anchor.
 - The ledger and wash endpoints have no login. They hold no personal data, only machine ids, amounts and payment ids.
 - The rate limit is kept in memory per server instance.
 

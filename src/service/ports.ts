@@ -12,7 +12,7 @@ export interface Store {
   /** Stores the value only when the key is free; returns whether it did. */
   setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean>;
   remove(key: string): Promise<void>;
-  append(key: string, value: string): Promise<void>;
+  append(key: string, value: string): Promise<number>;
   list(key: string): Promise<string[]>;
   /** Returns the last item of a list, or `null` when empty. */
   last(key: string): Promise<string | null>;

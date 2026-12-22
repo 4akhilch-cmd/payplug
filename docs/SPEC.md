@@ -30,6 +30,7 @@
 | `GET /api/session?id=`       |                                                     | The wash                                              |
 | `GET /api/machine?id=`       |                                                     | Active wash on machine or null                        |
 | `GET /api/ledger`            |                                                     | Entries and first broken index                        |
+| `GET /api/receipt?id=`       | optional `&hash=<64hex>`                            | Whether ledger still holds that exact receipt entry   |
 | `GET /api/health-report?id=` | `Authorization: Bearer <OWNER_TOKEN>`               | Per-machine stats and deterministic warnings          |
 | `GET /api/health`            |                                                     | Which services are on                                 |
 

@@ -31,5 +31,8 @@ export const reportSchema = z.strictObject({
   signature,
 });
 
-/** Query of `GET /api/session`. */
+/** Query of `GET /api/session` and `GET /api/machine`. */
 export const sessionQuerySchema = z.object({ id });
+
+/** Query of `GET /api/receipt`. */
+export const receiptQuerySchema = z.object({ id, hash: signature.optional() });

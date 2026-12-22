@@ -37,9 +37,7 @@ export function createUpstashStore({ url, token, fetchFn }: UpstashOptions): Sto
     remove: async (key) => {
       await run('DEL', key);
     },
-    append: async (key, value) => {
-      await run('RPUSH', key, value);
-    },
+    append: async (key, value) => (await run('RPUSH', key, value)) as number,
     list: async (key) => (await run('LRANGE', key, 0, -1)) as string[],
     last: async (key) => (await run('LINDEX', key, -1)) as string | null,
   };

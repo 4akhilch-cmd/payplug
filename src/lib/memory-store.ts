@@ -47,10 +47,11 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
-  /** Adds to the end of a list. */
-  append(key: string, value: string): Promise<void> {
-    this.lists.set(key, [...(this.lists.get(key) ?? []), value]);
-    return Promise.resolve();
+  /** Adds to the end of a list and returns its new length. */
+  append(key: string, value: string): Promise<number> {
+    const next = [...(this.lists.get(key) ?? []), value];
+    this.lists.set(key, next);
+    return Promise.resolve(next.length);
   }
 
   /** Reads a whole list. */

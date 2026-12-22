@@ -35,6 +35,8 @@ export interface Session {
   readonly endReason: EndReason | null;
   readonly settlement: Settlement | null;
   readonly refundId: string | null;
+  readonly ledgerIndex?: number | null;
+  readonly ledgerHash?: string | null;
 }
 
 /** What is known when an order is created. */

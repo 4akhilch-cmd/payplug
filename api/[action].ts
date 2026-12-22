@@ -10,6 +10,7 @@ import {
   challengeSchema,
   orderSchema,
   proofSchema,
+  receiptQuerySchema,
   reportSchema,
   sessionQuerySchema,
   simulateSchema,
@@ -18,8 +19,10 @@ import { createServerDeps, hasPersistentStore, type Env } from '../src/lib/serve
 import type { FetchLike } from '../src/lib/fetch-like';
 import { createBackend } from '../src/service/backend';
 import { getMachineHealth } from '../src/service/health';
+import { verifyLedgerReceipt } from '../src/service/ledger';
 import { handleWebhook } from '../src/service/payments';
 import { ServiceError } from '../src/service/ports';
+import { loadSession } from '../src/service/sessions';
 
 function readOwnerToken(request: Request): string {
   const auth = request.headers.get('authorization');
@@ -54,6 +57,14 @@ export function createApi(env: Env, fetchFn: FetchLike): WebHandler {
     confirm: post(proofSchema, (proof) => backend.confirmPayment(proof)),
     session: get(sessionQuerySchema, ({ id }) => backend.getSession(id)),
     machine: get(sessionQuerySchema, ({ id }) => backend.getMachineSession(id)),
+    receipt: get(receiptQuerySchema, async ({ id, hash }) => {
+      const session = await loadSession(deps, id);
+      return verifyLedgerReceipt(deps.store, {
+        sessionId: session.id,
+        index: session.ledgerIndex ?? null,
+        hash: hash ?? session.ledgerHash ?? null,
+      });
+    }),
     'health-report': { method: 'GET', handle: (request) => handleHealthReport(env, deps, request) },
     ledger: get(z.object({}), () => backend.getLedger()),
     poll: post(challengeSchema, (challenge) => backend.poll(challenge)),

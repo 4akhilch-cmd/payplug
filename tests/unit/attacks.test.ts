@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi } from '../../api/[action]';
 import { DEMO_DEVICE_KEY, METER } from '../../src/config';
-import { findBrokenEntry, type LedgerEntry } from '../../src/core/ledger';
+import { chainRecord, findBrokenEntry, type LedgerEntry } from '../../src/core/ledger';
 import {
   deriveBoxKey,
   signPoll,
@@ -11,7 +11,7 @@ import {
 } from '../../src/core/protocol';
 import { createApiBackend } from '../../src/lib/api-client';
 import type { FetchLike } from '../../src/lib/fetch-like';
-import { LEDGER_KEY } from '../../src/service/ledger';
+import { LEDGER_KEY, verifyLedgerReceipt } from '../../src/service/ledger';
 import { createWorld, IDLE, MACHINE, minutes, RUNNING } from './helpers';
 
 const noFetch: FetchLike = () => Promise.reject(new Error('no network'));
@@ -96,6 +96,38 @@ describe('adversarial attacks: hostile owner', () => {
       record: { ...rows[0]!.record, refundPaise: rows[0]!.record.refundPaise - 100 },
     };
     expect(await findBrokenEntry([tampered, rows[1]!, rows[2]!])).toBe(0);
+  });
+
+  it('catches a full ledger rewrite with recalculated valid hashes via an earlier resident receipt', async () => {
+    const world = createWorld();
+    const s1 = await world.pay();
+    await world.report(s1, 1, [...minutes(20, RUNNING), ...minutes(5, IDLE)]);
+    const settled1 = await world.backend.getSession(s1.id);
+    expect(settled1.ledgerIndex).toBe(0);
+    expect(settled1.ledgerHash).toMatch(/^[0-9a-f]{64}$/);
+
+    // Before rewrite, resident receipt checks out
+    const before = await verifyLedgerReceipt(world.store, {
+      sessionId: settled1.id,
+      index: settled1.ledgerIndex ?? null,
+      hash: settled1.ledgerHash ?? null,
+    });
+    expect(before.valid).toBe(true);
+
+    // Hostile owner rewrites the ENTIRE ledger with a fresh, internally valid hash chain!
+    const orig = JSON.parse((await world.store.list(LEDGER_KEY))[0]!) as LedgerEntry;
+    const rewritten = await chainRecord(undefined, { ...orig.record, refundPaise: 0 });
+    world.store.replaceListItem(LEDGER_KEY, 0, JSON.stringify(rewritten));
+    expect((await world.backend.getLedger()).brokenAt).toBeNull();
+
+    // Earlier resident receipt catches the full rewrite!
+    const after = await verifyLedgerReceipt(world.store, {
+      sessionId: settled1.id,
+      index: settled1.ledgerIndex ?? null,
+      hash: settled1.ledgerHash ?? null,
+    });
+    expect(after.valid).toBe(false);
+    expect(after.actualHash).toBe(rewritten.hash);
   });
 
   it('clamps an unlock overload limit to the hard-coded absolute maximum current', async () => {
