@@ -8,7 +8,9 @@
 | Free wash by replaying an old unlock    | The signature covers a random challenge the box uses once                                |
 | Fake usage reports                      | Each batch of readings is signed and numbered; repeats are ignored                       |
 | Fake payment                            | Checkout and webhook signatures are verified on the server, over the raw webhook body    |
-| Changed price                           | The server sets the price; the browser can't send one                                    |
+| Changed or short payment                | The server sets the price; underpaid webhooks are refused with 400                       |
+| Free wash at pickup timeout             | Handing out an unlock transitions the wash to running with a fresh heartbeat timestamp   |
+| Lost refund on busy-machine retry       | Retrying payment confirmation on an unsettled ended wash retries settlement idempotently |
 | Double refund                           | Per-machine lock, one settlement per wash, and an idempotency key on the Razorpay refund |
 | Edited history                          | Each ledger entry's hash covers the entry before it                                      |
 | Oversized, malformed or excessive calls | 16 KB body cap, strict schemas, and a per-address rate limit                             |

@@ -11,7 +11,14 @@ import {
   type Unlock,
 } from '../core/protocol';
 import { ServiceError, type ServiceDeps } from './ports';
-import { findActive, loadSession, refreshLocked, saveAndSettle, withMachine } from './sessions';
+import {
+  findActive,
+  loadSession,
+  refreshLocked,
+  saveAndSettle,
+  saveSession,
+  withMachine,
+} from './sessions';
 
 /** Answer to a device asking whether it may run. */
 export interface PollReply {
@@ -26,9 +33,13 @@ export interface ReportReply {
 
 /** Signs an unlock for the paid wash on this machine, if there is one. */
 export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promise<PollReply> {
-  const session = await withMachine(deps, challenge.machineId, () =>
-    findActive(deps, challenge.machineId),
-  );
+  const session = await withMachine(deps, challenge.machineId, async () => {
+    const active = await findActive(deps, challenge.machineId);
+    if (active?.status !== 'paid') return active;
+    const started = { ...active, status: 'running' as const, lastSeenAt: deps.now() };
+    await saveSession(deps, started);
+    return started;
+  });
   if (session === null) return { unlock: null };
   const unlock = await signUnlock(deps.deviceKey, challenge, {
     sessionId: session.id,

@@ -47,17 +47,22 @@ export async function createOrder(deps: ServiceDeps, machineId: string): Promise
   };
 }
 
-/** Attaches a verified payment to its wash. Repeats change nothing. */
+/** Attaches a verified payment to its wash. Repeats retry failed settlements or change nothing. */
 async function recordPayment(
   deps: ServiceDeps,
   orderId: string,
   paymentId: string,
+  amountPaise?: number,
 ): Promise<Session> {
   const id = await deps.store.get(`order:${orderId}`);
   if (id === null) throw new ServiceError(404, 'Order not found.');
   const { machineId } = await loadSession(deps, id);
   return withMachine(deps, machineId, async () => {
     const session = await loadSession(deps, id);
+    if (amountPaise !== undefined && amountPaise < session.paidPaise) {
+      throw new ServiceError(400, 'Payment amount is less than the wash price.');
+    }
+    if (session.status === 'ended') return saveAndSettle(deps, session);
     if (session.status !== 'created') return session;
     const paid = markPaid(session, paymentId, deps.now());
     if ((await findActive(deps, machineId)) !== null) {
@@ -89,6 +94,7 @@ export async function simulatePayment(deps: ServiceDeps, orderId: string): Promi
 export interface CapturedPayment {
   readonly orderId: string;
   readonly paymentId: string;
+  readonly amountPaise?: number;
 }
 
 /** Handles a webhook; the caller passes the raw body so the signature can be checked. */
@@ -104,5 +110,5 @@ export async function handleWebhook(
     throw new ServiceError(401, 'Webhook signature is not valid.');
   }
   const payment = options.parse(rawBody);
-  if (payment) await recordPayment(deps, payment.orderId, payment.paymentId);
+  if (payment) await recordPayment(deps, payment.orderId, payment.paymentId, payment.amountPaise);
 }

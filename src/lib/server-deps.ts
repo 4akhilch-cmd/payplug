@@ -18,16 +18,22 @@ export function newId(): string {
   return crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 }
 
-/** True when washes survive a server restart. */
-export function hasPersistentStore(env: Env): boolean {
-  return Boolean(env['UPSTASH_REDIS_REST_URL'] && env['UPSTASH_REDIS_REST_TOKEN']);
+/** Reads Redis REST credentials from either Upstash or Vercel KV env names. */
+function redisCredentials(env: Env): { readonly url: string; readonly token: string } | null {
+  const url = env['UPSTASH_REDIS_REST_URL'] ?? env['KV_REST_API_URL'];
+  const token = env['UPSTASH_REDIS_REST_TOKEN'] ?? env['KV_REST_API_TOKEN'];
+  return url && token ? { url, token } : null;
 }
 
-/** Upstash when configured, otherwise memory. */
+/** True when washes survive a server restart. */
+export function hasPersistentStore(env: Env): boolean {
+  return redisCredentials(env) !== null;
+}
+
+/** Upstash/KV when configured, otherwise memory. */
 function pickStore(env: Env, fetchFn: FetchLike): Store {
-  const url = env['UPSTASH_REDIS_REST_URL'];
-  const token = env['UPSTASH_REDIS_REST_TOKEN'];
-  return url && token ? createUpstashStore({ url, token, fetchFn }) : new MemoryStore();
+  const creds = redisCredentials(env);
+  return creds ? createUpstashStore({ ...creds, fetchFn }) : new MemoryStore();
 }
 
 /** Razorpay when configured, otherwise the sandbox. Live keys are refused. */

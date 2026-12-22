@@ -19,18 +19,18 @@
 
 ## API
 
-| Route                        | Input                                           | Output                         |
-| ---------------------------- | ----------------------------------------------- | ------------------------------ |
-| `POST /api/orders`           | `machineId`                                     | Order for the checkout         |
-| `POST /api/simulate-payment` | `orderId`                                       | Signed proof; sandbox only     |
-| `POST /api/confirm`          | `orderId, paymentId, signature`                 | The wash                       |
-| `POST /api/webhook`          | Razorpay `payment.captured`                     | `ok`                           |
-| `POST /api/poll`             | `machineId, nonce`                              | Signed unlock or `null`        |
-| `POST /api/report`           | `machineId, sessionId, seq, samples, signature` | `run`, `deliveredMinutes`      |
-| `GET /api/session?id=`       |                                                 | The wash                       |
-| `GET /api/machine?id=`       |                                                 | Active wash on machine or null |
-| `GET /api/ledger`            |                                                 | Entries and first broken index |
-| `GET /api/health`            |                                                 | Which services are on          |
+| Route                        | Input                                               | Output                                                |
+| ---------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| `POST /api/orders`           | `machineId`                                         | Order for the checkout                                |
+| `POST /api/simulate-payment` | `orderId`                                           | Signed proof; sandbox only                            |
+| `POST /api/confirm`          | `orderId, paymentId, signature`                     | The wash                                              |
+| `POST /api/webhook`          | Razorpay `payment.captured` (rejects short amounts) | `ok`                                                  |
+| `POST /api/poll`             | `machineId, nonce`                                  | Signed unlock or `null` (starts wash on first pickup) |
+| `POST /api/report`           | `machineId, sessionId, seq, samples, signature`     | `run`, `deliveredMinutes`                             |
+| `GET /api/session?id=`       |                                                     | The wash                                              |
+| `GET /api/machine?id=`       |                                                     | Active wash on machine or null                        |
+| `GET /api/ledger`            |                                                     | Entries and first broken index                        |
+| `GET /api/health`            |                                                     | Which services are on                                 |
 
 ## Signed text
 

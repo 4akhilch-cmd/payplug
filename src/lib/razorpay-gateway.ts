@@ -17,7 +17,11 @@ const capturedEventSchema = z.object({
   event: z.literal('payment.captured'),
   payload: z.object({
     payment: z.object({
-      entity: z.object({ id: z.string().min(1), order_id: z.string().min(1) }),
+      entity: z.object({
+        id: z.string().min(1),
+        order_id: z.string().min(1),
+        amount: z.int().positive().optional(),
+      }),
     }),
   }),
 });
@@ -32,10 +36,18 @@ export interface RazorpayOptions {
 
 /** Reads a webhook body; returns `null` for events PayPlug doesn't use. */
 export function parseCapturedEvent(rawBody: string): CapturedPayment | null {
-  const event = capturedEventSchema.safeParse(JSON.parse(rawBody));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
+  const event = capturedEventSchema.safeParse(parsed);
   if (!event.success) return null;
-  const { id, order_id: orderId } = event.data.payload.payment.entity;
-  return { orderId, paymentId: id };
+  const { id, order_id: orderId, amount } = event.data.payload.payment.entity;
+  return amount === undefined
+    ? { orderId, paymentId: id }
+    : { orderId, paymentId: id, amountPaise: amount };
 }
 
 /** Builds the Razorpay gateway. */

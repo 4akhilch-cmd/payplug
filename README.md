@@ -4,7 +4,7 @@
 
 PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel washing machine. It measures the motor while the machine runs. If the wash is cut short, the resident automatically gets back the money for the minutes they didn't get.
 
-- **Live demo:** LIVE_URL (no login; press "Watch a wash get cut short")
+- **Live demo:** https://payplug-baloon.vercel.app (no login; press "Watch a wash get cut short")
 - **Demo video:** VIDEO_URL
 - **ESP32 simulation:** WOKWI_URL
 
@@ -66,15 +66,15 @@ The box never decides about money. It sends raw readings, and the server counts 
 
 ## What is real and what is simulated
 
-| Part                                      | Status                                                                                                                             |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                  |
-| Washer on the demo page                   | Simulated in the browser                                                                                                           |
-| ESP32                                     | Real firmware, running in the Wokwi simulator. No physical board has been used                                                     |
-| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                  |
-| Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                  |
-| Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                     |
-| Razorpay                                  | Orders, checkout, webhook and refunds are written and tested against a fake server. They have not been run with real test keys yet |
+| Part                                      | Status                                                                                                                                                                                                                                                                            |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Metering, signatures, refund rule, ledger | Real code, the same in the page and on the server                                                                                                                                                                                                                                 |
+| Washer on the demo page                   | Simulated in the browser                                                                                                                                                                                                                                                          |
+| ESP32                                     | Real firmware, verified in the Wokwi simulator against `https://payplug-baloon.vercel.app` (22 Dec 2026: ₹20 paid, unlocked, 16 of 40 min counted at 1955 mA, slider moved to 0, settled as `machine-stopped`, box locked). Wokwi is a simulator; no physical board has been used |
+| Current sensor                            | Wokwi has no ACS712, so a slider stands in for it                                                                                                                                                                                                                                 |
+| Time                                      | Compressed: one wash minute is 0.4 s on the page and 1 s in Wokwi                                                                                                                                                                                                                 |
+| Payments on the demo page                 | Simulated by a sandbox gateway. No money moves                                                                                                                                                                                                                                    |
+| Razorpay                                  | Orders, checkout, webhook and refunds are written and tested against a fake server. They have not been run with real test keys yet                                                                                                                                                |
 
 **Changed since Round 1:** the deck proposed MQTT. The box now polls over HTTPS instead, so there is no broker to run and every message goes through the same signature checks. The offline Bluetooth unlock from the deck is not built.
 
@@ -116,12 +116,12 @@ Open `http://localhost:5173/?machine=WASHER-01` and pay. While the device runs, 
 
 Copy `.env.example` to `.env.local`, or set the same names in Vercel.
 
-| Variable                                             | Effect                                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------------- |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`             | Uses Razorpay test mode. Live keys are refused                   |
-| `RAZORPAY_WEBHOOK_SECRET`                            | Accepts `payment.captured` at `/api/webhook`                     |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Keeps washes across restarts. Without it, storage is in memory   |
-| `DEVICE_KEY`                                         | Replaces the public demo key. Set the same value in the firmware |
+| Variable                                                                                         | Effect                                                                  |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`                                                         | Uses Razorpay test mode. Live keys are refused                          |
+| `RAZORPAY_WEBHOOK_SECRET`                                                                        | Accepts `payment.captured` at `/api/webhook`                            |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Keeps washes across restarts. Without either pair, storage is in memory |
+| `DEVICE_KEY`                                                                                     | Replaces the public demo key. Set the same value in the firmware        |
 
 ## Tests
 

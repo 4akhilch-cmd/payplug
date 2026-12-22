@@ -153,6 +153,17 @@ describe('Razorpay', () => {
     expect((await api(postTo('webhook', other, signed))).status).toBe(200);
     expect((await api(postTo('webhook', other, headers))).status).toBe(401);
 
+    const underpaid = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_low', order_id: 'rzp_1', amount: 100 } } },
+    });
+    const underpaidSig = { 'x-razorpay-signature': await hmacHex('hook', underpaid) };
+    expect((await api(postTo('webhook', underpaid, underpaidSig))).status).toBe(400);
+
+    const badJson = '{not-json';
+    const badJsonSig = { 'x-razorpay-signature': await hmacHex('hook', badJson) };
+    expect((await api(postTo('webhook', badJson, badJsonSig))).status).toBe(200);
+
     const report = await signReport(DEMO_DEVICE_KEY, {
       machineId: MACHINE,
       sessionId: order.sessionId,
@@ -222,11 +233,15 @@ describe('Upstash store', () => {
     ]);
   });
 
-  it('is used when configured and reports failures', async () => {
+  it('is used when configured (Upstash or KV aliases) and reports failures', async () => {
     const env = { UPSTASH_REDIS_REST_URL: 'https://redis.test', UPSTASH_REDIS_REST_TOKEN: 't' };
     const { store } = createServerDeps(env, () =>
       Promise.resolve(new Response('', { status: 401 })),
     );
     await expect(store.get('k')).rejects.toThrow('Upstash HTTP 401');
+
+    const kvEnv = { KV_REST_API_URL: 'https://kv.test', KV_REST_API_TOKEN: 'kv_tok' };
+    const health = await createApi(kvEnv, noFetch)(new Request('http://test/api/health'));
+    expect(await health.json()).toEqual({ ok: true, gateway: 'sandbox', persistent: true });
   });
 });

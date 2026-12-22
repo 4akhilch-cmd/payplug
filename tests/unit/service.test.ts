@@ -117,6 +117,35 @@ describe('money safety', () => {
     expect((await world.backend.getLedger()).entries).toHaveLength(1);
   });
 
+  it('retries a failed machine-busy refund when payment confirmation is retried', async () => {
+    const world = createWorld();
+    await world.pay();
+    const { orderId } = await world.backend.createOrder(MACHINE);
+    const proof = await world.backend.simulatePayment(orderId);
+    world.failRefunds(true);
+    await expect(world.backend.confirmPayment(proof)).rejects.toThrow('gateway down');
+    world.failRefunds(false);
+    const retried = await world.backend.confirmPayment(proof);
+    expect(retried).toMatchObject({
+      status: 'settled',
+      endReason: 'machine-busy',
+      settlement: { refundPaise: 2000 },
+    });
+    expect(world.refunds).toHaveLength(1);
+  });
+
+  it('does not refund an unlocked wash as never-started right after pickupMs', async () => {
+    const world = createWorld();
+    const session = await world.pay();
+    world.advance(59_000);
+    const { unlock } = await world.backend.poll({ machineId: MACHINE, nonce: 'late-pickup' });
+    expect(unlock).not.toBeNull();
+    world.advance(2_000);
+    const afterPickup = await world.backend.getSession(session.id);
+    expect(afterPickup.status).toBe('running');
+    expect(world.refunds).toEqual([]);
+  });
+
   it('keeps money exact over many random washes', async () => {
     const world = createWorld();
     let seed = 7;
