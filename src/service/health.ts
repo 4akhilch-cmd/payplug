@@ -16,17 +16,28 @@ function healthKey(machineId: string): string {
   return `health:${machineId}`;
 }
 
-/** Appends one settled wash's non-personal metrics to its machine's health log. */
+function seenHealthKey(sessionId: string): string {
+  return `health:seen:${sessionId}`;
+}
+
+/** Appends one settled wash's non-personal metrics; repairs an interrupted append via `last`. */
 export async function recordMachineHealth(
   store: Store,
   session: Session,
   endReason: EndReason,
   refundPaise: number,
 ): Promise<void> {
-  const seen = `health:seen:${session.id}`;
-  if ((await store.get(seen)) !== null) return;
+  const key = healthKey(session.machineId);
+  const lastRaw = await store.last(key);
+  if (lastRaw !== null) {
+    const last = JSON.parse(lastRaw) as HealthWash;
+    if (last.sessionId) await store.set(seenHealthKey(last.sessionId), '1');
+    if (last.sessionId === session.id) return;
+  }
+  if ((await store.get(seenHealthKey(session.id))) !== null) return;
   const limits = getMachineProfile(session.machineId);
   const row: HealthWash = {
+    sessionId: session.id,
     boughtMinutes: session.boughtMinutes,
     deliveredMinutes: session.deliveredMinutes,
     paidPaise: session.paidPaise,
@@ -34,8 +45,8 @@ export async function recordMachineHealth(
     endReason,
     avgRunningMa: averageRunningMa(session.samples, limits),
   };
-  await store.append(healthKey(session.machineId), JSON.stringify(row));
-  await store.set(seen, '1');
+  await store.append(key, JSON.stringify(row));
+  await store.set(seenHealthKey(session.id), '1');
 }
 
 /** Loads and computes the health report for one machine. */

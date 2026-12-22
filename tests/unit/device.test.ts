@@ -245,6 +245,48 @@ describe('demo controls', () => {
     expect(twin.state.isRelayOn).toBe(false);
   });
 
+  it('stops immediately without retrying when server rejects a report with 400 or 409', async () => {
+    const { WasherTwin } = await import('../../src/device/twin');
+    const { signUnlock } = await import('../../src/core/protocol');
+    const { DEMO_DEVICE_KEY } = await import('../../src/config');
+    for (const status of [400, 409]) {
+      let reportCalls = 0;
+      let unlocked = false;
+      const twin = new WasherTwin({
+        machineId: 'WASHER-01',
+        deviceKey: DEMO_DEVICE_KEY,
+        newNonce: () => 'n1',
+        random: () => 0.5,
+        onEvent: () => undefined,
+        link: {
+          poll: async (challenge) => {
+            if (unlocked) return { unlock: null };
+            unlocked = true;
+            return {
+              unlock: await signUnlock(DEMO_DEVICE_KEY, challenge, {
+                sessionId: 'sess-rej',
+                minutes: 40,
+                fromSeq: 1,
+                runMinMa: 500,
+                overloadMa: 6000,
+              }),
+            };
+          },
+          report: () => {
+            reportCalls += 1;
+            return Promise.reject(new Error(`HTTP ${String(status)}`));
+          },
+        },
+      });
+      await twin.tick();
+      await twin.tick();
+      expect(twin.state.isRelayOn).toBe(true);
+      for (let i = 0; i < 8; i += 1) await twin.tick();
+      expect(twin.state.isRelayOn).toBe(false);
+      expect(reportCalls).toBe(1);
+    }
+  });
+
   it('copes with a failure that is not an Error', async () => {
     const setup = createDemoFromQuery('?machine=W-01', () =>
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors

@@ -49,6 +49,14 @@ interface Job {
   readonly retryAtTick: number;
 }
 
+const PERMANENT_HTTP = /^HTTP (400|401|403|409)\b/;
+
+function isPermanentRejection(error: unknown): boolean {
+  if (error instanceof Error && PERMANENT_HTTP.test(error.message)) return true;
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 400 || status === 401 || status === 403 || status === 409;
+}
+
 const HEALTHY: TwinState = {
   hasPower: true,
   isPluggedIn: true,
@@ -219,15 +227,20 @@ export class WasherTwin {
           this.stop('info', 'Wash over. Relay off.');
           return;
         }
-      } catch {
-        this.onSendFailure(current);
+      } catch (error) {
+        this.onSendFailure(current, error);
         return;
       }
     }
   }
 
-  private onSendFailure(job: Job): void {
+  private onSendFailure(job: Job, error: unknown): void {
     if (this.job !== job) return;
+    if (isPermanentRejection(error)) {
+      this.job = null;
+      this.stop('bad', 'Report rejected by server. Relay off.');
+      return;
+    }
     const ackLimit = this.options.ackLimitMs ?? TIMEOUT.deviceAckLimitMs;
     if (this.now() - job.lastAckAt >= ackLimit) {
       this.job = null;

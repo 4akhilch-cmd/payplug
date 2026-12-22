@@ -279,7 +279,7 @@ describe('Razorpay', () => {
 describe('Upstash store', () => {
   it('sends the right Redis commands and reads the results', async () => {
     const commands: unknown[] = [];
-    const results = ['v', 'OK', 'OK', 'OK', null, 1, 1, ['a']];
+    const results = ['v', 'OK', 'OK', 'OK', null, 1, 1, ['a'], 'a'];
     const store = createUpstashStore({
       url: 'https://redis.test',
       token: 't',
@@ -296,6 +296,7 @@ describe('Upstash store', () => {
     await store.remove('k');
     await store.append('l', 'a');
     expect(await store.list('l')).toEqual(['a']);
+    expect(await store.last('l')).toBe('a');
     expect(commands).toEqual([
       ['GET', 'k'],
       ['SET', 'k', 'v'],
@@ -305,6 +306,7 @@ describe('Upstash store', () => {
       ['DEL', 'k'],
       ['RPUSH', 'l', 'a'],
       ['LRANGE', 'l', 0, -1],
+      ['LINDEX', 'l', -1],
     ]);
   });
 

@@ -58,6 +58,11 @@ export class MemoryStore implements Store {
     return Promise.resolve(this.lists.get(key) ?? []);
   }
 
+  /** Reads the last item of a list, or `null` when empty. */
+  last(key: string): Promise<string | null> {
+    return Promise.resolve(this.lists.get(key)?.at(-1) ?? null);
+  }
+
   /** Overwrites one list item, so the demo can show what tampering looks like. */
   replaceListItem(key: string, index: number, value: string): void {
     this.lists.set(key, this.lists.get(key)?.with(index, value) ?? []);

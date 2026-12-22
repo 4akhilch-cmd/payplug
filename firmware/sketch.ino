@@ -229,7 +229,7 @@ void flushOutbox() {
       for (size_t i = 1; i < job.outboxCount; i++) job.outbox[i - 1] = job.outbox[i];
       job.outboxCount--;
       if (!reply["run"].as<bool>()) stopJob("Wash settled");
-    } else if (status == 401 || status == 403 || status == 404) {
+    } else if (status == 400 || status == 401 || status == 403 || status == 409) {
       stopJob("Refused by server");
       return;
     } else {

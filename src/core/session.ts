@@ -28,6 +28,8 @@ export interface Session {
   readonly lastSeq: number;
   readonly samples: readonly number[];
   readonly createdAt: number;
+  /** Timestamp of first device unlock; used to bound reported wash minutes. */
+  readonly unlockedAt?: number | null;
   /** Last time payment or the device moved this session forward. */
   readonly lastSeenAt: number;
   readonly endReason: EndReason | null;
@@ -116,7 +118,7 @@ export function applyReadings(
   );
 }
 
-/** True when a report claims more wash minutes than wall-clock time allows. */
+/** True when a report claims more wash minutes than wall-clock time since unlock allows. */
 export function exceedsElapsedTime(
   session: Session,
   addedSamples: number,
@@ -124,7 +126,8 @@ export function exceedsElapsedTime(
   minSampleMs = 0,
 ): boolean {
   if (minSampleMs <= 0) return false;
-  const elapsed = Math.max(0, now - session.createdAt);
+  const origin = session.unlockedAt ?? session.lastSeenAt;
+  const elapsed = Math.max(0, now - origin);
   const maxAllowed = Math.floor(elapsed / minSampleMs) + TWIN.batchSize;
   return session.samples.length + addedSamples > maxAllowed;
 }

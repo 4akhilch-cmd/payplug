@@ -41,5 +41,6 @@ export function createUpstashStore({ url, token, fetchFn }: UpstashOptions): Sto
       await run('RPUSH', key, value);
     },
     list: async (key) => (await run('LRANGE', key, 0, -1)) as string[],
+    last: async (key) => (await run('LINDEX', key, -1)) as string | null,
   };
 }

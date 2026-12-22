@@ -38,7 +38,13 @@ export async function pollDevice(deps: ServiceDeps, challenge: Challenge): Promi
   const session = await withMachine(deps, challenge.machineId, async () => {
     const active = await findActive(deps, challenge.machineId);
     if (active?.status !== 'paid') return active;
-    const started = { ...active, status: 'running' as const, lastSeenAt: deps.now() };
+    const now = deps.now();
+    const started = {
+      ...active,
+      status: 'running' as const,
+      unlockedAt: active.unlockedAt ?? now,
+      lastSeenAt: now,
+    };
     await saveSession(deps, started);
     return started;
   });

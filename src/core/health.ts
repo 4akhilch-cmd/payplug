@@ -9,6 +9,7 @@ import type { EndReason } from './session';
 
 /** Per-wash metrics stored for machine health (contains no resident data). */
 export interface HealthWash {
+  readonly sessionId?: string;
   readonly boughtMinutes: number;
   readonly deliveredMinutes: number;
   readonly paidPaise: number;
@@ -76,27 +77,32 @@ export function buildHealthReport(
   let refundedMinutes = 0;
   let revenueKeptPaise = 0;
   const refundsByCause: Partial<Record<EndReason, number>> = {};
+  const machineWashes: HealthWash[] = [];
   for (const w of washes) {
-    deliveredMinutes += w.deliveredMinutes;
-    refundedMinutes += Math.max(0, w.boughtMinutes - w.deliveredMinutes);
-    revenueKeptPaise += w.paidPaise - w.refundPaise;
     if (w.refundPaise > 0) {
       refundsByCause[w.endReason] = (refundsByCause[w.endReason] ?? 0) + w.refundPaise;
     }
+    if (w.endReason === 'machine-busy') continue;
+    machineWashes.push(w);
+    deliveredMinutes += w.deliveredMinutes;
+    refundedMinutes += Math.max(0, w.boughtMinutes - w.deliveredMinutes);
+    revenueKeptPaise += w.paidPaise - w.refundPaise;
   }
-  const withCurrent = washes.map((w) => w.avgRunningMa).filter((v): v is number => v !== null);
+  const withCurrent = machineWashes
+    .map((w) => w.avgRunningMa)
+    .filter((v): v is number => v !== null);
   const hasDriftData = withCurrent.length >= HEALTH.minDriftWashes;
   const recentRunningMa = hasDriftData ? mean(withCurrent.slice(-HEALTH.recentWindow)) : null;
   const baselineRunningMa = hasDriftData ? mean(withCurrent.slice(0, -HEALTH.recentWindow)) : null;
   return {
     machineId,
-    washes: washes.length,
+    washes: machineWashes.length,
     deliveredMinutes,
     refundedMinutes,
     revenueKeptPaise,
     refundsByCause,
     baselineRunningMa,
     recentRunningMa,
-    warnings: collectWarnings(washes, baselineRunningMa, recentRunningMa),
+    warnings: collectWarnings(machineWashes, baselineRunningMa, recentRunningMa),
   };
 }

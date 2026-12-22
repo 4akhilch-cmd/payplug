@@ -14,6 +14,8 @@ export interface Store {
   remove(key: string): Promise<void>;
   append(key: string, value: string): Promise<void>;
   list(key: string): Promise<string[]>;
+  /** Returns the last item of a list, or `null` when empty. */
+  last(key: string): Promise<string | null>;
 }
 
 /** Which payment provider is behind the gateway. */

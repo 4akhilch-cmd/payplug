@@ -8,7 +8,6 @@ import type { Store } from './ports';
 
 /** Storage key of the ledger list. */
 export const LEDGER_KEY = 'ledger';
-const LEDGER_TIP_KEY = 'ledger:tip';
 
 function seenKey(sessionId: string): string {
   return `ledger:seen:${sessionId}`;
@@ -26,21 +25,18 @@ async function readEntries(store: Store): Promise<LedgerEntry[]> {
   return rows.map((row) => JSON.parse(row) as LedgerEntry);
 }
 
-/** Reads the latest ledger entry in O(1) when the tip key is present. */
-async function readTip(store: Store): Promise<LedgerEntry | undefined> {
-  const tip = await store.get(LEDGER_TIP_KEY);
-  if (tip !== null) return JSON.parse(tip) as LedgerEntry;
-  return (await readEntries(store)).at(-1);
-}
-
-/** Adds a settlement once; a retry for the same wash adds nothing. */
+/** Adds a settlement once; repairs an interrupted append before chaining from the real last item. */
 export async function appendToLedger(store: Store, record: LedgerRecord): Promise<void> {
   await withLock(store, LEDGER_KEY, async () => {
+    const lastRaw = await store.last(LEDGER_KEY);
+    const previous = lastRaw === null ? undefined : (JSON.parse(lastRaw) as LedgerEntry);
+    if (previous !== undefined) {
+      await store.set(seenKey(previous.record.sessionId), '1');
+      if (previous.record.sessionId === record.sessionId) return;
+    }
     if ((await store.get(seenKey(record.sessionId))) !== null) return;
-    const previous = await readTip(store);
     const entry = await chainRecord(previous, record);
     await store.append(LEDGER_KEY, JSON.stringify(entry));
-    await store.set(LEDGER_TIP_KEY, JSON.stringify(entry));
     await store.set(seenKey(record.sessionId), '1');
   });
 }
