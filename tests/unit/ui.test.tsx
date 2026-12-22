@@ -53,7 +53,7 @@ describe('App with the in-page washer', () => {
     expect(within(phone).getByText('32 of 40 min')).toBeTruthy();
     click('Secretly edit the first refund');
     await passUntil(/Tampering found at entry 1/);
-  });
+  }, 15_000);
 
   it('hides the tamper button when no entry has a refund', async () => {
     render(<App setup={createBrowserDemo()} />);

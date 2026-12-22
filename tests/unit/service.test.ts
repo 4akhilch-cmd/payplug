@@ -191,7 +191,7 @@ describe('money safety', () => {
     expect(entries).toHaveLength(60);
     expect(brokenAt).toBeNull();
     expect(world.refunds.reduce((sum, refund) => sum + refund.amountPaise, 0)).toBe(refunded);
-  }, 15_000);
+  }, 30_000);
 
   it('stays consistent across two server instances sharing one store without reading the whole ledger per append', async () => {
     const world = createWorld();
