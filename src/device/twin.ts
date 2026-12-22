@@ -48,6 +48,7 @@ interface Job {
   readonly unlock: Unlock;
   readonly seq: number;
   readonly delivered: number;
+  readonly idle: number;
   readonly unsent: readonly number[];
   readonly outbox: readonly DeviceReport[];
   readonly lastAckAt: number;
@@ -165,6 +166,7 @@ export class WasherTwin {
       unlock,
       seq: unlock.fromSeq,
       delivered: 0,
+      idle: 0,
       unsent: [],
       outbox: [],
       lastAckAt: this.now(),
@@ -190,14 +192,14 @@ export class WasherTwin {
     const overloadLimit = Math.min(job.unlock.overloadMa, METER.absoluteMaxMilliamps);
     const isOverload = milliamps >= overloadLimit;
     const isRunning = milliamps >= job.unlock.runMinMa && !isOverload;
-    let next: Job = {
-      ...job,
-      delivered: job.delivered + Number(isRunning),
-      unsent: [...job.unsent, milliamps],
-    };
+    const delivered = isRunning ? job.delivered + job.idle + 1 : job.delivered;
+    const idle = isRunning ? 0 : job.idle + 1;
+    let next: Job = { ...job, delivered, idle, unsent: [...job.unsent, milliamps] };
     if (isOverload) this.stop('bad', 'Overload: the box cut the relay by itself.');
     const seal =
-      isOverload || next.delivered >= job.unlock.minutes || next.unsent.length >= TWIN.batchSize;
+      isOverload ||
+      next.delivered + next.idle >= job.unlock.minutes ||
+      next.unsent.length >= TWIN.batchSize;
     if (seal) next = await this.sealBatch(next);
     this.job = next;
     if (next.outbox.length > 0 && this.ticks >= next.retryAtTick) await this.flush(next);
@@ -270,12 +272,15 @@ export class WasherTwin {
     this.log(tone, text);
   }
 
-  /** Simulated ACS712 reading in milliamps. */
+  /** Simulated ACS712 reading in milliamps, scaled to the machine's running range. */
   private readCurrent(): number {
     if (!this.current.isPluggedIn) return 0;
-    if (this.current.isJammed) return TWIN.jamMilliamps;
+    const overload = this.job?.unlock.overloadMa ?? METER.overloadMilliamps;
+    if (this.current.isJammed) return Math.max(TWIN.jamMilliamps, overload + 1000);
+    const minRun = this.job?.unlock.runMinMa ?? METER.runMinMilliamps;
+    const base = Math.max(TWIN.baseMilliamps, minRun + 1200);
     const wave = Math.sin(this.current.trace.length / 2) * TWIN.swingMilliamps;
-    return Math.round(TWIN.baseMilliamps + wave + this.options.random() * TWIN.noiseMilliamps);
+    return Math.round(base + wave + this.options.random() * TWIN.noiseMilliamps);
   }
 
   private update(change: Partial<TwinState>): void {

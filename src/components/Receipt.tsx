@@ -3,6 +3,7 @@
  * What the resident sees once the wash is settled.
  */
 import type { ReactElement } from 'react';
+import { getMachineProfile } from '../core/machines';
 import type { Session } from '../core/session';
 import { formatRupees, type Settlement } from '../core/settlement';
 import { END_REASON_TEXT } from './end-reasons';
@@ -32,7 +33,8 @@ function ReceiptIds({ session }: { readonly session: Session }): ReactElement {
 
 /** Shows what was paid, delivered and refunded. */
 export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
-  const { boughtMinutes, deliveredMinutes, endReason, paidPaise } = session;
+  const { boughtMinutes, deliveredMinutes, endReason, machineId, paidPaise } = session;
+  const isWasher = getMachineProfile(machineId).kind === 'washer';
   return (
     <div className="receipt">
       <p className="receipt-reason">{endReason && END_REASON_TEXT[endReason]}</p>
@@ -45,7 +47,7 @@ export function Receipt({ session, settlement }: ReceiptProps): ReactElement {
           <dd>{formatRupees(paidPaise)}</dd>
         </div>
         <div>
-          <dt>Wash delivered</dt>
+          <dt>{isWasher ? 'Wash delivered' : 'Time delivered'}</dt>
           <dd>
             {deliveredMinutes} of {boughtMinutes} min
           </dd>

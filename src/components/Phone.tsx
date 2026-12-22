@@ -20,15 +20,18 @@ export interface PhoneProps {
 
 /** Minutes left while the machine runs. */
 function Progress({ session }: { readonly session: Session }): ReactElement {
-  const { boughtMinutes, deliveredMinutes, status } = session;
+  const { boughtMinutes, deliveredMinutes, machineId, status } = session;
+  const machine = getMachineProfile(machineId);
   return (
     <div className="progress">
-      <p role="status">{status === 'paid' ? 'Paid. Unlocking the machine…' : 'Washing'}</p>
+      <p role="status">
+        {status === 'paid' ? 'Paid. Unlocking the machine…' : machine.runningLabel}
+      </p>
       <p className="progress-count">
         <strong>{boughtMinutes - deliveredMinutes}</strong> min left
       </p>
-      <progress aria-label="Wash delivered" max={boughtMinutes} value={deliveredMinutes} />
-      <p>You pay only for minutes the motor really runs.</p>
+      <progress aria-label="Time delivered" max={boughtMinutes} value={deliveredMinutes} />
+      <p>You pay only for minutes the machine really runs.</p>
     </div>
   );
 }
@@ -47,7 +50,10 @@ function PhoneBody({
   return (
     <div className="offer">
       <p className="offer-price">{formatRupees(machine.pricePaise)}</p>
-      <p>{machine.minutes} minute cycle. If it stops early, the rest comes back by itself.</p>
+      <p>
+        {machine.minutes} minute {machine.cycleLabel}. If it stops early, the rest comes back by
+        itself.
+      </p>
     </div>
   );
 }

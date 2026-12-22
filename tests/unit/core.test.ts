@@ -14,6 +14,7 @@ import {
   verifyReport,
   verifyUnlock,
 } from '../../src/core/protocol';
+import { ACS712_20A_CALIBRATION, computeAcRmsMilliamps } from '../../src/core/rms';
 import { applyReadings, createSession, markPaid, type Session } from '../../src/core/session';
 import { formatRupees, settle } from '../../src/core/settlement';
 import { IDLE, JAM, minutes, RUNNING } from './helpers';
@@ -130,15 +131,22 @@ describe('session', () => {
     expect(read(once, 1, [RUNNING, RUNNING])).toBe(once);
   });
 
-  it('forgives a short pause but stops after five idle minutes', () => {
-    const paused = read(paidSession(), 1, [RUNNING, ...minutes(4, IDLE), RUNNING]);
-    expect(paused).toMatchObject({ status: 'running', idleMinutes: 0, deliveredMinutes: 2 });
-    const stopped = read(paused, 2, minutes(5, IDLE));
-    expect(stopped).toMatchObject({ endReason: 'machine-stopped', deliveredMinutes: 2 });
+  it('counts soak/fill pauses when the motor resumes, and stops without charging unresumed idle minutes', () => {
+    const paused = read(paidSession(), 1, [RUNNING, ...minutes(11, IDLE), RUNNING]);
+    expect(paused).toMatchObject({ status: 'running', idleMinutes: 0, deliveredMinutes: 13 });
+    const stopped = read(paused, 2, minutes(12, IDLE));
+    expect(stopped).toMatchObject({ endReason: 'machine-stopped', deliveredMinutes: 13 });
+  });
+
+  it('ends at boughtMinutes when unplugged near the end without charging trailing idle minutes', () => {
+    const ran32 = read(paidSession(), 1, minutes(32, RUNNING));
+    const unplugged = read(ran32, 2, minutes(8, IDLE));
+    expect(unplugged).toMatchObject({ endReason: 'machine-stopped', deliveredMinutes: 32 });
+    expect(settle(unplugged)).toEqual({ keptPaise: 1600, refundPaise: 400 });
   });
 
   it('tells a machine that never ran from one that stopped', () => {
-    expect(read(paidSession(), 1, minutes(5, IDLE)).endReason).toBe('never-started');
+    expect(read(paidSession(), 1, minutes(12, IDLE)).endReason).toBe('never-started');
   });
 
   it('ends at once on overload and does not charge for that minute', () => {
@@ -171,5 +179,26 @@ describe('ledger', () => {
     expect(await findBrokenEntry([a, edited, c])).toBe(1);
     expect(await findBrokenEntry([a, c])).toBe(1);
     expect(await findBrokenEntry([b, a, c])).toBe(0);
+  });
+});
+
+describe('AC RMS current', () => {
+  const synthSine = (rmsAmps: number, dcBiasVolts = 2.5): number[] => {
+    const samples = 200; // 5 whole 50 Hz cycles at 40 samples/cycle
+    const peakAmps = rmsAmps * Math.SQRT2;
+    const { adcMax, adcVref, dividerRatio, sensitivityVoltsPerAmp } = ACS712_20A_CALIBRATION;
+    return Array.from({ length: samples }, (_, i) => {
+      const angle = (2 * Math.PI * 5 * i) / samples;
+      const sensorVolts = dcBiasVolts + sensitivityVoltsPerAmp * peakAmps * Math.sin(angle);
+      const pinVolts = sensorVolts * dividerRatio;
+      return Math.round((pinVolts / adcVref) * adcMax);
+    });
+  };
+
+  it('computes accurate RMS milliamps across 0 A, 2 A, and 10 A 50 Hz sine waves', () => {
+    expect(computeAcRmsMilliamps([])).toBe(0);
+    expect(computeAcRmsMilliamps(synthSine(0, 2.55))).toBe(0);
+    expect(Math.abs(computeAcRmsMilliamps(synthSine(2.0)) - 2000)).toBeLessThanOrEqual(15);
+    expect(Math.abs(computeAcRmsMilliamps(synthSine(10.0, 2.45)) - 10_000)).toBeLessThanOrEqual(25);
   });
 });

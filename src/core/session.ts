@@ -84,21 +84,23 @@ export function isActive(session: Session): boolean {
   return session.status === 'paid' || session.status === 'running';
 }
 
-/** Applies one current reading (one wash minute). */
+/** Applies one current reading (one cycle minute). */
 function applySample(session: Session, milliamps: number, limits: MeterLimits): Session {
   const next = { ...session, samples: [...session.samples, milliamps] };
   const overload = Math.min(limits.overloadMilliamps, METER.absoluteMaxMilliamps);
   if (milliamps >= overload) return endSession(next, 'overload');
   if (milliamps < limits.runMinMilliamps) return applyIdleMinute(next, limits.idleLimitMinutes);
-  const running = { ...next, deliveredMinutes: next.deliveredMinutes + 1, idleMinutes: 0 };
-  const isDone = running.deliveredMinutes >= running.boughtMinutes;
-  return isDone ? endSession(running, 'completed') : running;
+  const delivered = Math.min(next.boughtMinutes, next.deliveredMinutes + next.idleMinutes + 1);
+  const running = { ...next, deliveredMinutes: delivered, idleMinutes: 0 };
+  return delivered >= running.boughtMinutes ? endSession(running, 'completed') : running;
 }
 
-/** Counts a minute with no motor current and stops at the idle limit. */
+/** Counts a quiet minute; waits out soak/fill pauses up to the limit without charging them if the motor never resumes. */
 function applyIdleMinute(session: Session, idleLimitMinutes: number): Session {
   const idle = { ...session, idleMinutes: session.idleMinutes + 1 };
-  if (idle.idleMinutes < idleLimitMinutes) return idle;
+  const hitLimit = idle.idleMinutes >= idleLimitMinutes;
+  const hitCycleEnd = idle.deliveredMinutes + idle.idleMinutes >= idle.boughtMinutes;
+  if (!hitLimit && !hitCycleEnd) return idle;
   return endSession(idle, idle.deliveredMinutes > 0 ? 'machine-stopped' : 'never-started');
 }
 

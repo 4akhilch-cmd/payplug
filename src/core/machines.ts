@@ -20,12 +20,16 @@ export interface MachineProfile extends MeterLimits {
   readonly id: string;
   readonly name: string;
   readonly kind: MachineKind;
+  readonly cycleLabel: string;
+  readonly runningLabel: string;
   readonly pricePaise: number;
   readonly minutes: number;
 }
 
 const WASHER_DEFAULTS: Omit<MachineProfile, 'id' | 'name'> = {
   kind: 'washer',
+  cycleLabel: 'wash',
+  runningLabel: 'Washing',
   pricePaise: WASH.pricePaise,
   minutes: WASH.minutes,
   runMinMilliamps: METER.runMinMilliamps,
@@ -39,6 +43,8 @@ const REGISTRY: readonly MachineProfile[] = [
     id: 'DRYER-01',
     name: 'Hostel Dryer 1',
     kind: 'dryer',
+    cycleLabel: 'dry cycle',
+    runningLabel: 'Drying',
     pricePaise: 3000,
     minutes: 30,
     runMinMilliamps: 3000,
@@ -49,6 +55,8 @@ const REGISTRY: readonly MachineProfile[] = [
     id: 'CHARGER-01',
     name: 'Two-Wheeler Charger 1',
     kind: 'ev-charger',
+    cycleLabel: 'charge',
+    runningLabel: 'Charging',
     pricePaise: 1500,
     minutes: 60,
     runMinMilliamps: 200,

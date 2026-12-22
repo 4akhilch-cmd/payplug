@@ -37,7 +37,7 @@ describe('a paid wash', () => {
     const world = createWorld();
     const session = await world.pay();
     expect(await world.report(session, 1, minutes(32, RUNNING))).toBe(true);
-    expect(await world.report(session, 2, minutes(5, IDLE))).toBe(false);
+    expect(await world.report(session, 2, minutes(8, IDLE))).toBe(false);
     expect(world.refunds).toEqual([
       { paymentId: session.paymentId, amountPaise: 400, idempotencyKey: `refund-${session.id}` },
     ]);
@@ -230,7 +230,7 @@ describe('money safety', () => {
         machineId: MACHINE,
         sessionId: paid.id,
         seq: 2,
-        samples: minutes(5, IDLE),
+        samples: minutes(12, IDLE),
       });
       now += 3_000;
       await Promise.all([instA.report(r1), instB.getSession(paid.id)]);

@@ -100,8 +100,12 @@ xn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 
 const char *BOX_KEY = "d5605afd72339cde4e5f23b2122c84321689da0c4e8d11b9681280cdbcb52315";
 
+// Build switch: 1 = Wokwi DC slide potentiometer, 0 = real 50 Hz AC RMS sampling
+// (ACS712-20A + 10k/20k divider). Note: the AC RMS path has never run on physical hardware.
+#define USE_WOKWI_SLIDER 1
+
 const int RELAY_PIN = 26;
-const int SENSOR_PIN = 34;  // Slide pot in Wokwi, ACS712 output on real hardware
+const int SENSOR_PIN = 34;  // Slide pot in Wokwi, ACS712 output via 10k/20k divider on hardware
 
 const uint32_t MINUTE_MS = 1000;  // Demo time: one wash minute per second
 const uint32_t POLL_MS = 5000;
@@ -125,6 +129,7 @@ struct Job {
   String sessionId;
   int minutes = 0;
   int delivered = 0;
+  int idle = 0;
   int runMinMa = 500;
   int overloadMa = 6000;
   uint32_t seq = 0;
@@ -206,7 +211,33 @@ void show(const String &title, const String &detail) {
 }
 
 int readMilliamps() {
+#if USE_WOKWI_SLIDER
   return map(analogRead(SENSOR_PIN), 0, 4095, 0, SENSOR_FULL_SCALE_MA);
+#else
+  // Sample 5 whole 50 Hz mains cycles (100 ms): 200 samples at 500 us intervals.
+  // Matches src/core/rms.ts (ACS712-20A: 100 mV/A behind 10k/20k = 2/3 divider).
+  // Untested on physical hardware.
+  const int SAMPLES = 200;
+  const float ADC_VREF = 3.3f;
+  const float DIVIDER_RATIO = 20.0f / 30.0f;
+  const float SENSITIVITY_V_PER_A = 0.1f;
+  float volts[SAMPLES];
+  float mean = 0.0f;
+  for (int i = 0; i < SAMPLES; i++) {
+    uint32_t t0 = micros();
+    volts[i] = (analogRead(SENSOR_PIN) / 4095.0f) * ADC_VREF;
+    mean += volts[i];
+    while (micros() - t0 < 500) {}
+  }
+  mean /= SAMPLES;
+  float sumSq = 0.0f;
+  for (int i = 0; i < SAMPLES; i++) {
+    float ac = volts[i] - mean;
+    sumSq += ac * ac;
+  }
+  float sensorVrms = sqrtf(sumSq / SAMPLES) / DIVIDER_RATIO;
+  return (int)lroundf((sensorVrms / SENSITIVITY_V_PER_A) * 1000.0f);
+#endif
 }
 
 // Sends JSON and parses the reply. Returns the HTTP status, or <= 0 if offline.
@@ -319,11 +350,17 @@ void runMinute() {
     int milliamps = readMilliamps();
     bool overload = milliamps >= job.overloadMa || milliamps >= ABS_MAX_MA;
     if (overload) digitalWrite(RELAY_PIN, LOW);  // Cut first, report second
-    if (milliamps >= job.runMinMa && !overload) job.delivered++;
+    if (milliamps >= job.runMinMa && !overload) {
+      job.delivered += job.idle + 1;
+      job.idle = 0;
+    } else if (!overload) {
+      job.idle++;
+    }
     job.samples[job.sampleCount++] = milliamps;
+    int left = job.minutes - job.delivered;
     show(overload ? "OVERLOAD" : "RUNNING",
-         String(job.minutes - job.delivered) + " min left, " + milliamps + " mA");
-    bool finished = job.delivered >= job.minutes;
+         String(left > 0 ? left : 0) + " min left, " + milliamps + " mA");
+    bool finished = (job.delivered + job.idle) >= job.minutes;
     if (finished) digitalWrite(RELAY_PIN, LOW);
     if (overload || finished || job.sampleCount >= BATCH_SIZE) sealBatch();
   }

@@ -84,7 +84,7 @@ describe('adversarial attacks: hostile owner', () => {
     const world = createWorld();
     for (let i = 0; i < 3; i += 1) {
       const s = await world.pay();
-      await world.report(s, 1, [...minutes(20, RUNNING), ...minutes(5, IDLE)]);
+      await world.report(s, 1, [...minutes(20, RUNNING), ...minutes(12, IDLE)]);
     }
     const rows = (await world.store.list(LEDGER_KEY)).map((r) => JSON.parse(r) as LedgerEntry);
     expect(await findBrokenEntry(rows)).toBeNull();
@@ -101,7 +101,7 @@ describe('adversarial attacks: hostile owner', () => {
   it('catches a full ledger rewrite with recalculated valid hashes via an earlier resident receipt', async () => {
     const world = createWorld();
     const s1 = await world.pay();
-    await world.report(s1, 1, [...minutes(20, RUNNING), ...minutes(5, IDLE)]);
+    await world.report(s1, 1, [...minutes(20, RUNNING), ...minutes(12, IDLE)]);
     const settled1 = await world.backend.getSession(s1.id);
     expect(settled1.ledgerIndex).toBe(0);
     expect(settled1.ledgerHash).toMatch(/^[0-9a-f]{64}$/);

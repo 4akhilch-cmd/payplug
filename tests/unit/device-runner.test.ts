@@ -171,7 +171,7 @@ describe('createDeviceRunner', () => {
       const order = await client.createOrder('WASHER-01');
       const paid = await client.confirmPayment(await client.simulatePayment(order.orderId));
 
-      for (let tick = 0; tick < 45; tick += 1) {
+      for (let tick = 0; tick < 50; tick += 1) {
         await runner.step();
       }
 
@@ -189,6 +189,45 @@ describe('createDeviceRunner', () => {
       expect(ledger.entries[0]?.record.refundPaise).toBe(400);
       expect(lines.some((line) => line.includes('min 32 |'))).toBe(true);
       expect(lines.some((line) => line.includes('Machine unplugged'))).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('runs DRYER-01 and CHARGER-01 end to end with their own prices, limits, and refunds', async () => {
+    const server = await startHttpApi(createApi({ MIN_SAMPLE_MS: '0' }, noFetch));
+    try {
+      const httpFetch: FetchLike = (input, init) => fetch(input, init);
+      const client = createApiBackend(httpFetch, server.url);
+      const cases = [
+        { machine: 'DRYER-01', pullAt: 15, expectedRefund: 1500, ticks: 25 },
+        { machine: 'CHARGER-01', pullAt: 30, expectedRefund: 750, ticks: 48 },
+      ] as const;
+      for (const c of cases) {
+        const runner = createDeviceRunner({
+          args: parseDeviceArgs([
+            '--server',
+            server.url,
+            '--machine',
+            c.machine,
+            '--pull-at',
+            String(c.pullAt),
+          ]),
+          fetchFn: httpFetch,
+          write: () => undefined,
+          random: () => 0.5,
+        });
+        const order = await client.createOrder(c.machine);
+        const paid = await client.confirmPayment(await client.simulatePayment(order.orderId));
+        for (let t = 0; t < c.ticks; t += 1) await runner.step();
+        const settled = await client.getSession(paid.id);
+        expect(settled).toMatchObject({
+          status: 'settled',
+          endReason: 'machine-stopped',
+          deliveredMinutes: c.pullAt,
+          settlement: { refundPaise: c.expectedRefund },
+        });
+      }
     } finally {
       await server.close();
     }

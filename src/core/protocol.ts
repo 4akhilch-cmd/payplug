@@ -1,7 +1,7 @@
 /**
  * @module core/protocol
  * Messages between the server and a PayPlug device, and exactly which bytes
- * each side signs. `firmware/payplug.ino` implements the same strings.
+ * each side signs. `firmware/sketch.ino` implements the same strings.
  */
 import { hmacHex, verifyHmac } from './crypto';
 

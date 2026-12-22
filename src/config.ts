@@ -35,8 +35,8 @@ export const METER = {
   overloadMilliamps: 6000,
   /** Hard-coded hardware safety ceiling enforced regardless of unlock payload. */
   absoluteMaxMilliamps: 16_000,
-  /** Consecutive idle minutes before the machine counts as stopped. */
-  idleLimitMinutes: 5,
+  /** Consecutive idle minutes before a washer counts as stopped (estimate until measured on hardware). */
+  idleLimitMinutes: 12,
 } as const;
 
 /** Deterministic rules for machine health warnings (no AI). */

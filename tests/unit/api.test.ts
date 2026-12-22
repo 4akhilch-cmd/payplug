@@ -81,9 +81,9 @@ describe('API in sandbox mode', () => {
     const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
     const runs = [
       minutes(40, 1800),
-      [...minutes(20, 2600), ...minutes(5, 0)],
+      [...minutes(20, 2600), ...minutes(12, 0)],
       [...minutes(18, 2700), JAM],
-      [...minutes(16, 2800), ...minutes(5, 0)],
+      [...minutes(16, 2800), ...minutes(12, 0)],
     ];
     for (const samples of runs) {
       const order = await backend.createOrder(MACHINE);
