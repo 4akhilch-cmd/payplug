@@ -71,6 +71,8 @@ export const TWIN = {
   jamMilliamps: 9200,
   /** Wash minute at which the guided demo pulls the plug. */
   guidedPlugPullMinute: 32,
+  /** Amount stolen from a refund when demonstrating ledger tampering. */
+  tamperPaise: 100,
 } as const;
 
 /** Browser polling interval for session progress. */

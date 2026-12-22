@@ -55,6 +55,13 @@ describe('App with the in-page washer', () => {
     await passUntil(/Tampering found at entry 1/);
   });
 
+  it('hides the tamper button when no entry has a refund', async () => {
+    render(<App setup={createBrowserDemo()} />);
+    click(/^Pay ₹20/);
+    await passUntil('Every entry checks out.');
+    expect(screen.queryByRole('button', { name: 'Secretly edit the first refund' })).toBeNull();
+  });
+
   it('lets a visitor break the wash in every way', async () => {
     render(<App setup={createBrowserDemo()} />);
     click('Hack a free wash');

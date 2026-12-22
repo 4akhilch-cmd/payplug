@@ -121,14 +121,44 @@ describe('demo controls', () => {
     expect(demo.getSnapshot().events).toHaveLength(1);
   });
 
-  it('shows a tampered ledger', async () => {
+  it('shows a tampered ledger by lowering the first non-zero refund', async () => {
     const { demo, run, tamper } = createRig();
     await tamper?.();
     expect(demo.getSnapshot().ledger.entries).toHaveLength(0);
     await demo.pay(true);
     await run(50);
     await tamper?.();
+    const { ledger } = demo.getSnapshot();
+    expect(ledger.brokenAt).toBe(0);
+    expect(ledger.entries[0]?.record.refundPaise).toBe(300);
+  });
+
+  it('skips entries with no refund and names the entry actually edited', async () => {
+    const { demo, run, tamper } = createRig();
+    await demo.pay();
+    await run(45);
+    await tamper?.();
+    expect(demo.getSnapshot().ledger.brokenAt).toBeNull();
+    await demo.pay(true);
+    await run(50);
+    await tamper?.();
+    const { ledger } = demo.getSnapshot();
+    expect(ledger.brokenAt).toBe(1);
+    expect(ledger.entries[1]?.record.refundPaise).toBe(300);
+  });
+
+  it('never produces a negative owner amount when tampering a full refund', async () => {
+    const { demo, run, tamper } = createRig();
+    await demo.pay();
+    await run(2);
+    await demo.act('jam');
+    await run(1);
+    expect(demo.getSnapshot().ledger.entries[0]?.record.refundPaise).toBe(2000);
+    await tamper?.();
+    const entry = demo.getSnapshot().ledger.entries[0]!;
     expect(demo.getSnapshot().ledger.brokenAt).toBe(0);
+    expect(entry.record.refundPaise).toBe(1900);
+    expect(entry.record.paidPaise - entry.record.refundPaise).toBe(100);
   });
 
   it('uses the server for ?machine= and shows its errors', async () => {

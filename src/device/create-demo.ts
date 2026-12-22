@@ -3,7 +3,7 @@
  * Wires up the two ways to run PayPlug: everything in the browser, or against
  * the real server with a separate ESP32.
  */
-import { DEMO_DEVICE_KEY, TIMEOUT } from '../config';
+import { DEMO_DEVICE_KEY, TIMEOUT, TWIN } from '../config';
 import type { LedgerEntry } from '../core/ledger';
 import { createApiBackend } from '../lib/api-client';
 import type { FetchLike } from '../lib/fetch-like';
@@ -21,6 +21,19 @@ export interface DemoSetup {
   readonly machineId: string;
   /** Rewrites a settled refund behind the ledger's back. */
   readonly tamper: (() => Promise<void>) | null;
+}
+
+/** Lowers the first non-zero refund by up to ₹1.00 behind the ledger's back. */
+async function tamperFirstRefund(store: MemoryStore): Promise<void> {
+  const rows = await store.list(LEDGER_KEY);
+  for (const [index, raw] of rows.entries()) {
+    const entry = JSON.parse(raw) as LedgerEntry;
+    if (entry.record.refundPaise <= 0) continue;
+    const cut = Math.min(TWIN.tamperPaise, entry.record.refundPaise);
+    const record = { ...entry.record, refundPaise: entry.record.refundPaise - cut };
+    store.replaceListItem(LEDGER_KEY, index, JSON.stringify({ ...entry, record }));
+    return;
+  }
 }
 
 /** Server, payment sandbox and washer, all inside this page. */
@@ -49,11 +62,7 @@ export function createBrowserDemo(now: () => number = Date.now): DemoSetup {
       }),
   });
   const tamper = async (): Promise<void> => {
-    const [first] = await store.list(LEDGER_KEY);
-    if (first === undefined) return;
-    const entry = JSON.parse(first) as LedgerEntry;
-    const record = { ...entry.record, refundPaise: entry.record.refundPaise + 1 };
-    store.replaceListItem(LEDGER_KEY, 0, JSON.stringify({ ...entry, record }));
+    await tamperFirstRefund(store);
     await demo.refreshLedger();
   };
   return { demo, machineId, tamper };

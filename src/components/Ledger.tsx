@@ -52,6 +52,7 @@ function LedgerVerdict({ ledger }: { readonly ledger: LedgerView }): ReactElemen
 
 /** Renders the ledger and its verdict. */
 export function Ledger({ ledger, onTamper }: LedgerProps): ReactElement {
+  const hasRefund = ledger.entries.some((entry) => entry.record.refundPaise > 0);
   return (
     <section className="ledger" id="ledger" aria-labelledby="ledger-title">
       <h2 id="ledger-title">The owner&apos;s ledger</h2>
@@ -77,7 +78,7 @@ export function Ledger({ ledger, onTamper }: LedgerProps): ReactElement {
           </table>
         </div>
       )}
-      {onTamper && ledger.entries.length > 0 && ledger.brokenAt === null && (
+      {onTamper && hasRefund && ledger.brokenAt === null && (
         <button type="button" onClick={onTamper}>
           Secretly edit the first refund
         </button>
