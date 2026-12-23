@@ -86,7 +86,9 @@ export function Phone(props: PhoneProps): ReactElement {
   return (
     <section className="phone" aria-label="Resident's phone">
       <h2>{machineId}</h2>
-      <PhoneBody machineId={machineId} session={session} />
+      <div className="phone-body">
+        <PhoneBody machineId={machineId} session={session} />
+      </div>
       {isReconnecting && <p role="status">Reconnecting to server…</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" className="pay" disabled={isBusy} onClick={onPay}>

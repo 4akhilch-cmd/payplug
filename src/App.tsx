@@ -6,16 +6,18 @@ import { useState, type ReactElement } from 'react';
 import { HeroCompare } from './components/HeroCompare';
 import { HowItWorks } from './components/HowItWorks';
 import { Ledger } from './components/Ledger';
-import { MachinePanel } from './components/MachinePanel';
+import { MachinePanel, type MachinePanelProps } from './components/MachinePanel';
 import { MachineSwitch } from './components/MachineSwitch';
 import { Phone } from './components/Phone';
+import { SecondDevice } from './components/SecondDevice';
+import { Washer } from './components/Washer';
 import { WasherEvidence } from './components/WasherEvidence';
-import { WOKWI_MACHINE } from './config';
+import { buildMachineView } from './components/machine-view';
 import { createBrowserDemo, type DemoSetup } from './device/create-demo';
 import { useDemo } from './hooks/useDemo';
 
-/** Headline, action button, and 32-of-40 unplug comparison. */
-function Hero({
+/** Headline and the button that runs the guided wash. */
+function Pitch({
   onStart,
   isDisabled,
 }: {
@@ -23,44 +25,36 @@ function Hero({
   readonly isDisabled: boolean;
 }): ReactElement {
   return (
-    <header className="hero">
-      <div className="hero-copy">
-        <p className="brand">PayPlug</p>
-        <h1>Pay for the wash, not the button press.</h1>
-        <p className="hero-lead">
-          PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the
-          money for the minutes you didn&apos;t get.
-        </p>
-        {onStart && (
-          <button type="button" className="start" disabled={isDisabled} onClick={onStart}>
-            Watch a wash get cut short
-          </button>
-        )}
-      </div>
-      <HeroCompare />
-    </header>
+    <div className="pitch">
+      <h1>Pay for the wash, not the button press.</h1>
+      <p className="pitch-lead">
+        PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the money
+        for the minutes you didn&apos;t get.
+      </p>
+      {onStart && (
+        <button type="button" className="start" disabled={isDisabled} onClick={onStart}>
+          Watch a wash get cut short
+        </button>
+      )}
+    </div>
   );
 }
 
-/** Links between the in-browser machine and the separate ESP32. */
-function ModeSwitch({
-  isConnected,
-  isPersistent,
-}: {
-  readonly isConnected: boolean;
-  readonly isPersistent: boolean | null;
-}): ReactElement {
-  return isConnected ? (
-    <p className="mode">
-      Connected to a separate ESP32 through the server.{' '}
-      {isPersistent === false && 'Temporary storage is active; washes may not survive a restart. '}
-      <a href="/">Use the in-page washer</a>
-    </p>
-  ) : (
-    <p className="mode">
-      Everything runs in this page.{' '}
-      <a href={`/?machine=${WOKWI_MACHINE}`}>Use the ESP32 in Wokwi instead</a>
-    </p>
+/** The machine and the resident's phone, side by side. */
+function Stage({ demo, machineId, snapshot }: MachinePanelProps): ReactElement {
+  const { session, twin, isPaying, isReconnecting, error } = snapshot;
+  return (
+    <section className="stage" id="demo" aria-label="Live machine">
+      <Washer view={buildMachineView(machineId, twin, session)} />
+      <Phone
+        machineId={machineId}
+        session={session}
+        isPaying={isPaying}
+        isReconnecting={isReconnecting}
+        error={error}
+        onPay={() => void demo.pay()}
+      />
+    </section>
   );
 }
 
@@ -69,11 +63,11 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
   const [activeSetup, setActiveSetup] = useState(setup);
   const { demo, machineId, tamper } = activeSetup;
   const snapshot = useDemo(demo);
-  const { session, twin, ledger, isPaying, isReconnecting, isPersistent, error } = snapshot;
+  const { session, twin, ledger, isPaying, isPersistent } = snapshot;
   const isIdle = !isPaying && (session === null || session.status === 'settled');
   const start = (): void => {
     void demo.pay(true);
-    document.getElementById('demo')?.scrollIntoView({ block: 'start' });
+    document.getElementById('demo')?.scrollIntoView({ block: 'nearest' });
   };
   const selectMachine = tamper
     ? (nextId: string): void => {
@@ -82,25 +76,20 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
     : undefined;
   return (
     <>
-      <Hero onStart={twin ? start : null} isDisabled={!isIdle} />
-      <section className="stage" id="demo" aria-label="Live machine">
-        <div className="phone-col">
-          <MachineSwitch currentMachineId={machineId} onSelect={selectMachine} />
-          <Phone
-            machineId={machineId}
-            session={session}
-            isPaying={isPaying}
-            isReconnecting={isReconnecting}
-            error={error}
-            onPay={() => void demo.pay()}
-          />
-        </div>
-        <MachinePanel demo={demo} machineId={machineId} snapshot={snapshot} />
-      </section>
-      <ModeSwitch isConnected={twin === null} isPersistent={isPersistent} />
+      <header className="topbar">
+        <p className="brand">PayPlug</p>
+        <MachineSwitch currentMachineId={machineId} onSelect={selectMachine} />
+      </header>
+      <div className="room">
+        <Pitch onStart={twin ? start : null} isDisabled={!isIdle} />
+        <Stage demo={demo} machineId={machineId} snapshot={snapshot} />
+      </div>
+      <MachinePanel demo={demo} machineId={machineId} snapshot={snapshot} />
+      <HeroCompare />
+      <SecondDevice machineId={machineId} isConnected={!twin} isPersistent={isPersistent} />
       <Ledger ledger={ledger} onTamper={tamper && (() => void tamper())} />
       <WasherEvidence />
-      <HowItWorks isConnected={twin === null} />
+      <HowItWorks isConnected={!twin} />
     </>
   );
 }

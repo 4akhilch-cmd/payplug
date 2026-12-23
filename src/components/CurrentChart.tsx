@@ -9,7 +9,7 @@ import type { Session } from '../core/session';
 import { formatRupees, settle } from '../core/settlement';
 
 const WIDTH = 480;
-const HEIGHT = 140;
+const HEIGHT = 104;
 const MIN_BAR = 2;
 
 const CHART_COPY: Record<MachineKind, { readonly title: string; readonly threshold: string }> = {

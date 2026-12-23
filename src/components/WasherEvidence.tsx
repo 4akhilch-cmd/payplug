@@ -56,8 +56,8 @@ function EvidenceNotes(): ReactElement {
   return (
     <div className="evidence-notes">
       <ul className="evidence-legend">
-        <li className="legend-run">Yellow: motor running (≥ 0.5 A)</li>
-        <li className="legend-quiet">Dark: quiet minute (&lt; 0.5 A)</li>
+        <li className="legend-run">Blue: motor running (≥ 0.5 A)</li>
+        <li className="legend-quiet">Grey: quiet minute (&lt; 0.5 A)</li>
         <li className="legend-cut">Red outline: ended early ({CUT_GAPS_TEXT} quiet gaps)</li>
       </ul>
       <p className="evidence-source">
@@ -84,7 +84,7 @@ export function WasherEvidence(): ReactElement {
           <svg
             viewBox={`0 0 ${String(SVG_WIDTH)} ${String(svgHeight)}`}
             role="img"
-            aria-label={`${HEADLINE} Yellow shows motor running, dark shows quiet minutes, red outline marks the ${String(SUMMARY.cyclesWronglyCut)} stretches ended early.`}
+            aria-label={`${HEADLINE} Blue shows motor running, grey shows quiet minutes, red outline marks the ${String(SUMMARY.cyclesWronglyCut)} stretches ended early.`}
           >
             <path className="ev-quiet" d={QUIET_PATH} />
             <path className="ev-run" d={RUN_PATH} />

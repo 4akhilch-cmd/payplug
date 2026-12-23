@@ -36,12 +36,14 @@ export function HowItWorks({ isConnected }: { readonly isConnected: boolean }): 
           </li>
         ))}
       </ol>
-      <h3>What is simulated here</h3>
-      <p>
-        {isConnected
-          ? 'The washer is an ESP32 running our firmware in the Wokwi simulator, with a slider standing in for the current sensor. Payments never use real money.'
-          : 'The washer, its sensor and the payments on this page are simulated, and one wash minute takes under half a second. The signatures, metering, refund and ledger code is the same code the server runs.'}
-      </p>
+      <div className="care-label">
+        <h3>What is simulated here</h3>
+        <p>
+          {isConnected
+            ? 'The washer is an ESP32 running our firmware in the Wokwi simulator, with a slider standing in for the current sensor. Payments never use real money.'
+            : 'The washer, its sensor and the payments on this page are simulated, and one wash minute takes under half a second. The signatures, metering, refund and ledger code is the same code the server runs.'}
+        </p>
+      </div>
     </section>
   );
 }

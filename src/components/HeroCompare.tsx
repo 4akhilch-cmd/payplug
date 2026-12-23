@@ -8,7 +8,7 @@ import { TWIN, WASH } from '../config';
 import { formatRupees, settle } from '../core/settlement';
 
 const BAR_WIDTH = 400;
-const BAR_HEIGHT = 24;
+const BAR_HEIGHT = 20;
 
 interface CompareRowProps {
   readonly name: string;
@@ -67,14 +67,14 @@ export function HeroCompare(): ReactElement {
   });
   const usedRatio = delivered / bought;
   return (
-    <aside className="hero-compare" aria-label="Ordinary UPI switch compared with PayPlug">
-      <p className="compare-title">
+    <section className="compare" aria-labelledby="compare-title">
+      <h2 id="compare-title">
         Same {formatRupees(WASH.pricePaise)} wash, unplugged at minute {delivered} of {bought}
-      </p>
+      </h2>
       <CompareRow
         name="Ordinary UPI switch"
         backText={`${formatRupees(0)} back`}
-        subText={`${String(delivered)} min used · ${String(lost)} min lost`}
+        subText={`${String(delivered)} min used, ${String(lost)} min lost`}
         ariaLabel={`Ordinary UPI switch: ${String(delivered)} minutes used, ${String(lost)} minutes lost, ${formatRupees(0)} back`}
         usedRatio={usedRatio}
         variant="ordinary"
@@ -82,11 +82,11 @@ export function HeroCompare(): ReactElement {
       <CompareRow
         name="PayPlug"
         backText={`${formatRupees(split.refundPaise)} back`}
-        subText={`${String(delivered)} min used · ${String(lost)} min returned (${formatRupees(split.keptPaise)} kept)`}
+        subText={`${String(delivered)} min used, ${String(lost)} min returned. The owner keeps ${formatRupees(split.keptPaise)}.`}
         ariaLabel={`PayPlug: ${String(delivered)} minutes used, ${String(lost)} minutes returned, ${formatRupees(split.refundPaise)} back`}
         usedRatio={usedRatio}
         variant="payplug"
       />
-    </aside>
+    </section>
   );
 }
