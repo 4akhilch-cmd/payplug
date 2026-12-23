@@ -63,12 +63,14 @@ export const MONEY = {
 
 /** How long the server waits before it settles without hearing from the device. */
 export const TIMEOUT = {
-  heartbeatMs: 15_000,
-  pickupMs: 60_000,
+  heartbeatMs: 90_000,
+  pickupMs: 120_000,
   /** The browser demo has no network, so it can give up sooner. */
   demoHeartbeatMs: 4000,
-  /** Box cuts the relay if no server acknowledgement arrives within this window. */
-  deviceAckLimitMs: 12_000,
+  /** Box cuts the relay if no server acknowledgement arrives within this window (always < heartbeatMs). */
+  deviceAckLimitMs: 75_000,
+  /** Show "Waiting for the box" on the page after this much silence. */
+  waitingBoxMs: 20_000,
   /** Minimum wall-clock milliseconds per reported wash minute (0 disables in tests). */
   minSampleMs: 100,
 } as const;

@@ -217,4 +217,58 @@ describe('adversarial attacks: hostile network', () => {
     expect(await world.backend.getMachineSession(MACHINE)).toBeNull();
     expect((await world.poll(MACHINE, 'n-after-evict')).unlock).toBeNull();
   });
+
+  it('bounds free power and refunds unproven minutes if Wi-Fi or power is cut during the 90 s window', async () => {
+    let now = 10_000;
+    const world = createWorld();
+    const { TIMEOUT } = await import('../../src/config');
+    const { applySilence } = await import('../../src/core/session');
+    const { WasherTwin } = await import('../../src/device/twin');
+    const paid = await world.pay();
+    const boxKey = await deriveBoxKey(DEMO_DEVICE_KEY, MACHINE);
+    const poll = await world.poll(MACHINE, 'n-wifi');
+    expect(poll.unlock).not.toBeNull();
+    // Deliver 8 minutes, then cut Wi-Fi so reports fail
+    await world.backend.report(
+      await signReport(boxKey, {
+        machineId: MACHINE,
+        sessionId: paid.id,
+        seq: 1,
+        samples: minutes(8, RUNNING),
+      }),
+    );
+    const running = await world.backend.getSession(paid.id);
+    // Box cuts relay at deviceAckLimitMs (75 s), strictly before server settles at heartbeatMs (90 s)
+    let failReports = false;
+    const twin = new WasherTwin({
+      machineId: MACHINE,
+      deviceKey: boxKey,
+      link: {
+        poll: () => Promise.resolve({ unlock: poll.unlock }),
+        report: () =>
+          failReports
+            ? Promise.reject(new Error('network down'))
+            : Promise.resolve({ run: true, deliveredMinutes: 8 }),
+      },
+      newNonce: () => 'n-wifi',
+      random: () => 0.5,
+      onEvent: () => undefined,
+      now: () => now,
+      ackLimitMs: TIMEOUT.deviceAckLimitMs,
+    });
+    await twin.tick();
+    await twin.tick();
+    expect(twin.state.isRelayOn).toBe(true);
+    failReports = true;
+    now += TIMEOUT.deviceAckLimitMs;
+    for (let i = 0; i < 4; i += 1) await twin.tick();
+    expect(twin.state.isRelayOn).toBe(false);
+    // Server settles after heartbeatMs (90 s) on only the 8 proven minutes
+    const ended = applySilence(running, running.lastSeenAt + TIMEOUT.heartbeatMs + 1, TIMEOUT);
+    expect(ended).toMatchObject({
+      status: 'ended',
+      endReason: 'device-lost',
+      deliveredMinutes: 8,
+    });
+  });
 });

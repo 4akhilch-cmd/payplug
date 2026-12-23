@@ -3,6 +3,7 @@
  * The resident's screen: pay, watch the minutes, get the receipt.
  */
 import type { ReactElement } from 'react';
+import { TIMEOUT } from '../config';
 import { getMachineProfile } from '../core/machines';
 import { isActive, type Session } from '../core/session';
 import { formatRupees } from '../core/settlement';
@@ -18,15 +19,24 @@ export interface PhoneProps {
   readonly onPay: () => void;
 }
 
+function progressStatusText(
+  status: Session['status'],
+  runningLabel: string,
+  isWaiting: boolean,
+): string {
+  if (isWaiting) return 'Waiting for the box';
+  return status === 'paid' ? 'Paid. Unlocking the machine…' : runningLabel;
+}
+
 /** Minutes left while the machine runs. */
 function Progress({ session }: { readonly session: Session }): ReactElement {
-  const { boughtMinutes, deliveredMinutes, machineId, status } = session;
+  const { boughtMinutes, deliveredMinutes, lastSeenAt, machineId, status } = session;
   const machine = getMachineProfile(machineId);
+  const isWaiting =
+    status === 'running' && lastSeenAt > 0 && Date.now() - lastSeenAt >= TIMEOUT.waitingBoxMs;
   return (
     <div className="progress">
-      <p role="status">
-        {status === 'paid' ? 'Paid. Unlocking the machine…' : machine.runningLabel}
-      </p>
+      <p role="status">{progressStatusText(status, machine.runningLabel, isWaiting)}</p>
       <p className="progress-count">
         <strong>{boughtMinutes - deliveredMinutes}</strong> min left
       </p>

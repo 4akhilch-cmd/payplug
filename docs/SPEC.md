@@ -39,5 +39,10 @@
 HMAC-SHA256 as lower-case hex, signed with the box's per-machine key `HMAC-SHA256(DEVICE_KEY, machineId)` (print via `npm run provision -- --machine <id>`).
 
 - Poll: `poll|machineId|nonce`
-- Unlock: `unlock|machineId|nonce|sessionId|minutes|fromSeq|runMinMa|overloadMa`
+- Unlock: `unlock|machineId|nonce|sessionId|minutes|fromSeq|runMinMa|overloadMa|idleLimitMin|maxTotalIdleMin`
 - Report: `report|machineId|sessionId|seq|sample,sample,…`
+
+## Silence timeouts and scaling
+
+- Connected demo / Wokwi (`MINUTE_MS = 1000`): server `heartbeatMs = 90 s`, box `ACK_LIMIT_MS = 75 s` (always lower than `heartbeatMs`), `pickupMs = 120 s`. In-page demo uses `demoHeartbeatMs = 4 s`.
+- Real 60-second hardware (`MINUTE_MS = 60_000`, 1 batch every 4 minutes): `heartbeatMs` must cover at least two batches (`>= 480 s`, recommended `600 s` / 10 min) and `ACK_LIMIT_MS` must stay lower (recommended `480 s` / 8 min).

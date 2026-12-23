@@ -8,7 +8,7 @@ Normal Razorpay UPI refunds take 5–7 working days to reach the source VPA ([Ra
 
 - **Live demo:** https://payplug-baloon.vercel.app (no login; press "Watch a wash get cut short")
 - **Demo video:** VIDEO_URL
-- **ESP32 simulation:** https://wokwi.com/projects/484127084479303681
+- **ESP32 simulation:** https://wokwi.com/projects/484127084479303681 (Wokwi may queue the build for up to a minute. Keep its tab visible: hidden tabs run slowly.)
 - **Real-washer replay:** replayed 602 minutes of recorded current from a real Delhi washing machine (iAWE 2013) through our exact metering code — 21 of 24 stretches counted right through (max 4-min quiet gap) and 3 ended early on 13–20 min quiet gaps; see [docs/EVIDENCE.md](docs/EVIDENCE.md) or run `npm run replay -- --file tests/fixtures/iawe-washer-minutes.csv`.
 
 ### Three-minute path for a judge
@@ -37,14 +37,14 @@ A resident pays ₹20 for a 40-minute wash. Someone pulls the plug after 32 minu
 
 It handles these cases, and you can trigger each one in the demo:
 
-| What goes wrong           | What PayPlug does                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Machine is unplugged      | Waits out allowed soak/fill pauses (12 min washer, 3 min dryer, 10 min charger); if it does not resume, refunds the undelivered share |
-| Motor jams                | The box cuts the relay itself (hard 16 A ceiling + per-machine limit), then the server refunds the rest                               |
-| Power cut                 | Server settles on the last proven batch after 15 s silence; only very short blips (< ~5–10 s including ESP32 reboot) resume           |
-| Two people pay            | The second payment is refunded in full                                                                                                |
-| Forged or replayed unlock | The box rejects it, because it doesn't fit its current challenge or per-box key                                                       |
-| Owner edits an old refund | The ledger check names the edited entry; `GET /api/receipt?id=` catches a full rewrite against any saved receipt                      |
+| What goes wrong           | What PayPlug does                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Machine is unplugged      | Waits out allowed soak/fill pauses (12 min washer, 3 min dryer, 10 min charger); if it does not resume, refunds the undelivered share                                                  |
+| Motor jams                | The box cuts the relay itself (hard 16 A ceiling + per-machine limit), then the server refunds the rest                                                                                |
+| Power cut                 | Server settles on the last proven batch after 90 s silence (box cuts relay at 75 s); power outages under ~80 s (including ESP32 reboot) can resume, though unsent RAM batches are lost |
+| Two people pay            | The second payment is refunded in full                                                                                                                                                 |
+| Forged or replayed unlock | The box rejects it, because it doesn't fit its current challenge or per-box key                                                                                                        |
+| Owner edits an old refund | The ledger check names the edited entry; `GET /api/receipt?id=` catches a full rewrite against any saved receipt                                                                       |
 
 ## How this compares
 

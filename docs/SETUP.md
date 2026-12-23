@@ -53,6 +53,11 @@ Redeploy after adding variables. Confirm `/api/health` returns `"gateway": "razo
    ```
    This sends the same ₹4.00 refund request twice with the same `X-Refund-Idempotency` header and confirms only one refund exists in Razorpay.
 
-## 6. Match each machine's configured minutes to its real programme length
+## 6. Match each machine's configured minutes and timeouts to real hardware
 
 PayPlug meters active minutes, not wash programmes. If a machine's normal wash finishes in 30 minutes while `minutes` is set to 40, the resident will receive a partial refund for the 10 unused minutes. Before putting a machine into service, time its normal cycle and set `minutes` (and `pricePaise`) for that machine in `src/core/machines.ts` to match its real programme length.
+
+When moving from compressed demo time (`MINUTE_MS = 1000`) to real 60-second minutes (`MINUTE_MS = 60000`, one 4-minute batch every 240 s), update two timeouts so the server covers at least two batches and the box always cuts power first:
+
+- Server `TIMEOUT.heartbeatMs` (`src/config.ts`): **`600_000` ms (10 minutes)**
+- Firmware `ACK_LIMIT_MS` (`firmware/sketch.ino`) and `TIMEOUT.deviceAckLimitMs`: **`480_000` ms (8 minutes)**

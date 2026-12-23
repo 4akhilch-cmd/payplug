@@ -433,4 +433,36 @@ describe('CurrentChart money view', () => {
     expect(container.querySelectorAll('.ev-cut')).toHaveLength(3);
     expect(screen.getByRole('link', { name: '10.5281/zenodo.24361973' })).toBeTruthy();
   });
+
+  it('shows "Waiting for the box" after 20 seconds of silence during an active wash', async () => {
+    const { Phone } = await import('../../src/components/Phone');
+    const now = Date.now();
+    render(
+      <Phone
+        machineId="WASHER-01"
+        session={{
+          id: 's-wait',
+          machineId: 'WASHER-01',
+          orderId: 'o1',
+          paymentId: 'p1',
+          status: 'running',
+          paidPaise: 2000,
+          boughtMinutes: 40,
+          deliveredMinutes: 4,
+          idleMinutes: 0,
+          lastSeq: 1,
+          samples: [1900, 1900, 1900, 1900],
+          createdAt: now - 30_000,
+          lastSeenAt: now - 25_000,
+          endReason: null,
+          settlement: null,
+          refundId: null,
+        }}
+        isPaying={false}
+        error={null}
+        onPay={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe('Waiting for the box');
+  });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TIMEOUT } from '../../src/config';
 import { constantTimeEqual, hmacHex, sha256Hex } from '../../src/core/crypto';
 import {
   chainRecord,
@@ -211,6 +212,21 @@ describe('session', () => {
   it('ends at once on overload and does not charge for that minute', () => {
     const jammed = read(paidSession(), 1, [RUNNING, JAM, RUNNING]);
     expect(jammed).toMatchObject({ endReason: 'overload', deliveredMinutes: 1 });
+  });
+
+  it('keeps the box ack limit strictly below the server silence limit and lets a slow box finish', async () => {
+    const { applySilence } = await import('../../src/core/session');
+    expect(TIMEOUT.deviceAckLimitMs).toBeLessThan(TIMEOUT.heartbeatMs);
+    expect(TIMEOUT.heartbeatMs).toBeGreaterThanOrEqual(90_000);
+    let state = paidSession();
+    let now = 0;
+    for (let seq = 1; seq <= 10; seq += 1) {
+      now += 60_000;
+      state = applySilence(state, now, TIMEOUT);
+      expect(state.endReason).toBeNull();
+      state = applyReadings(state, { seq, samples: minutes(4, RUNNING) }, now);
+    }
+    expect(state).toMatchObject({ status: 'ended', endReason: 'completed', deliveredMinutes: 40 });
   });
 });
 
