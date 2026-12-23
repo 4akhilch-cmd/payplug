@@ -334,6 +334,11 @@ figure svg {
   width: 100%;
   height: auto;
 }
+/* With a separate box there is no drawing beside the chart, so it takes the full width. */
+.machine > .chart:first-child {
+  grid-column: 1 / -1;
+}
+
 .washer figcaption {
   font-weight: 700;
   color: var(--yellow);
