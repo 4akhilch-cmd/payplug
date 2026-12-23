@@ -2,14 +2,15 @@
  * @module App
  * Page composition. State lives in {@link useDemo}; rules live in `src/core`.
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { HeroCompare } from './components/HeroCompare';
 import { HowItWorks } from './components/HowItWorks';
 import { Ledger } from './components/Ledger';
 import { MachinePanel } from './components/MachinePanel';
+import { MachineSwitch } from './components/MachineSwitch';
 import { Phone } from './components/Phone';
 import { WOKWI_MACHINE } from './config';
-import type { DemoSetup } from './device/create-demo';
+import { createBrowserDemo, type DemoSetup } from './device/create-demo';
 import { useDemo } from './hooks/useDemo';
 
 /** Headline, action button, and 32-of-40 unplug comparison. */
@@ -58,26 +59,35 @@ function ModeSwitch({
 
 /** Renders the whole page. */
 export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
-  const { demo, machineId, tamper } = setup;
+  const [activeSetup, setActiveSetup] = useState(setup);
+  const { demo, machineId, tamper } = activeSetup;
   const snapshot = useDemo(demo);
   const { session, twin, ledger, isPaying, isReconnecting, isPersistent, error } = snapshot;
   const isIdle = !isPaying && (session === null || session.status === 'settled');
   const start = (): void => {
     void demo.pay(true);
-    document.getElementById('demo')?.scrollIntoView();
+    document.getElementById('demo')?.scrollIntoView({ block: 'start' });
   };
+  const selectMachine = tamper
+    ? (nextId: string): void => {
+        setActiveSetup(createBrowserDemo(Date.now, nextId));
+      }
+    : undefined;
   return (
     <>
       <Hero onStart={twin && isIdle ? start : null} />
       <section className="stage" id="demo" aria-label="Live machine">
-        <Phone
-          machineId={machineId}
-          session={session}
-          isPaying={isPaying}
-          isReconnecting={isReconnecting}
-          error={error}
-          onPay={() => void demo.pay()}
-        />
+        <div className="phone-col">
+          <MachineSwitch currentMachineId={machineId} onSelect={selectMachine} />
+          <Phone
+            machineId={machineId}
+            session={session}
+            isPaying={isPaying}
+            isReconnecting={isReconnecting}
+            error={error}
+            onPay={() => void demo.pay()}
+          />
+        </div>
         <MachinePanel demo={demo} machineId={machineId} snapshot={snapshot} />
       </section>
       <ModeSwitch isConnected={twin === null} isPersistent={isPersistent} />

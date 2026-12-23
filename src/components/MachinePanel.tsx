@@ -32,8 +32,8 @@ export function MachinePanel({ demo, machineId, snapshot }: MachinePanelProps): 
         machineId={machineId}
         session={session}
       />
-      <QrCode machineId={machineId} url={machineUrl} />
       {twin && <BreakIt demo={demo} twin={twin} />}
+      <QrCode machineId={machineId} url={machineUrl} />
       <ActivityLog events={events} />
     </div>
   );

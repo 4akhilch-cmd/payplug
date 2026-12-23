@@ -38,15 +38,23 @@ function listTricks({ demo, twin }: BreakItProps): Trick[] {
   ];
 }
 
-/** Renders one button per trick. */
+/** Renders the "Break it" heading, disabled hint, and sabotage buttons. */
 export function BreakIt(props: BreakItProps): ReactElement {
+  const { twin } = props;
+  const needsWash = !twin.isRelayOn && twin.hasPower;
   return (
-    <div className="break-it" role="group" aria-label="Break the wash">
-      {listTricks(props).map(({ label, isAvailable, run }) => (
-        <button key={label} type="button" disabled={!isAvailable} onClick={() => void run()}>
-          {label}
-        </button>
-      ))}
+    <div className="break-it-box">
+      <div className="break-it-head">
+        <h3>Break it</h3>
+        {needsWash && <p className="break-it-hint">Start a wash first.</p>}
+      </div>
+      <div className="break-it" role="group" aria-label="Break the wash">
+        {listTricks(props).map(({ label, isAvailable, run }) => (
+          <button key={label} type="button" disabled={!isAvailable} onClick={() => void run()}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

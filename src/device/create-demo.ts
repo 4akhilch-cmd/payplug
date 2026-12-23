@@ -38,9 +38,11 @@ async function tamperFirstRefund(store: MemoryStore): Promise<void> {
 }
 
 /** Server, payment sandbox and washer, all inside this page. */
-export function createBrowserDemo(now: () => number = Date.now): DemoSetup {
+export function createBrowserDemo(
+  now: () => number = Date.now,
+  machineId = 'WASHER-03',
+): DemoSetup {
   const store = new MemoryStore(now);
-  const machineId = 'WASHER-03';
   const backend = createBackend({
     store,
     gateway: createSandboxGateway(newId),

@@ -410,4 +410,16 @@ describe('CurrentChart money view', () => {
     expect(screen.getByText('PayPlug')).toBeTruthy();
     expect(screen.getByText('₹4.00 back')).toBeTruthy();
   });
+
+  it('switches between washer, dryer, and charger in browser mode and shows Break it hint', () => {
+    render(<App setup={createBrowserDemo()} />);
+    expect(screen.getByRole('heading', { name: 'Break it' })).toBeTruthy();
+    expect(screen.getByText('Start a wash first.')).toBeTruthy();
+    click('Dryer');
+    expect(screen.getByText('DRYER-01')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Pay ₹30\.00 by UPI/ })).toBeTruthy();
+    click('Charger');
+    expect(screen.getByText('CHARGER-01')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Pay ₹15\.00 by UPI/ })).toBeTruthy();
+  });
 });
