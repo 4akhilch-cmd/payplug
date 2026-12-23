@@ -401,4 +401,13 @@ describe('CurrentChart money view', () => {
       ).toBeTruthy();
     }
   });
+
+  it('renders the hero comparison with settlement-computed amounts', async () => {
+    const { HeroCompare } = await import('../../src/components/HeroCompare');
+    render(<HeroCompare />);
+    expect(screen.getByText('Ordinary UPI switch')).toBeTruthy();
+    expect(screen.getByText('₹0.00 back')).toBeTruthy();
+    expect(screen.getByText('PayPlug')).toBeTruthy();
+    expect(screen.getByText('₹4.00 back')).toBeTruthy();
+  });
 });

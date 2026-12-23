@@ -78,27 +78,83 @@ button:disabled {
 
 .hero {
   display: grid;
-  gap: 1.25rem;
-  justify-items: start;
-  padding: 1.5rem var(--gutter) 3rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+  align-items: end;
+  padding: 1.5rem var(--gutter) 2.25rem;
   background: var(--yellow);
+}
+.hero-copy {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
 }
 .brand {
   font-weight: 850;
   font-stretch: 118%;
 }
 .hero h1 {
-  max-width: 15ch;
-  font-size: clamp(2.5rem, 8vw, 6rem);
+  max-width: 14ch;
+  font-size: clamp(2.1rem, 5.5vw, 4.75rem);
 }
 .hero-lead {
-  max-width: 38rem;
-  font-size: 1.2rem;
+  max-width: 36rem;
+  font-size: 1.125rem;
 }
 .start {
   color: var(--yellow);
   background: var(--ink);
   border-color: var(--ink);
+}
+.hero-compare {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  color: var(--paper);
+  background: var(--ink);
+}
+.compare-title {
+  font-weight: 700;
+  color: #d8d8dd;
+}
+.compare-row {
+  display: grid;
+  gap: 0.35rem;
+}
+.compare-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.compare-head strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.compare-back {
+  color: var(--yellow);
+}
+.compare-bar {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.compare-used-std {
+  fill: #8f939b;
+}
+.compare-rest-std {
+  fill: var(--red);
+}
+.compare-used-pp {
+  fill: var(--yellow);
+}
+.compare-rest-pp {
+  fill: var(--paper);
+}
+.compare-sub {
+  font-size: 0.875rem;
+  color: #c4c4cb;
 }
 
 .stage {
@@ -448,6 +504,7 @@ td {
 }
 
 @media (max-width: 68rem) {
+  .hero,
   .stage,
   .machine {
     grid-template-columns: minmax(0, 1fr);

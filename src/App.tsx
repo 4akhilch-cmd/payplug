@@ -3,6 +3,7 @@
  * Page composition. State lives in {@link useDemo}; rules live in `src/core`.
  */
 import type { ReactElement } from 'react';
+import { HeroCompare } from './components/HeroCompare';
 import { HowItWorks } from './components/HowItWorks';
 import { Ledger } from './components/Ledger';
 import { MachinePanel } from './components/MachinePanel';
@@ -11,21 +12,24 @@ import { WOKWI_MACHINE } from './config';
 import type { DemoSetup } from './device/create-demo';
 import { useDemo } from './hooks/useDemo';
 
-/** Headline and the button that shows everything in twenty seconds. */
+/** Headline, action button, and 32-of-40 unplug comparison. */
 function Hero({ onStart }: { readonly onStart: (() => void) | null }): ReactElement {
   return (
     <header className="hero">
-      <p className="brand">PayPlug</p>
-      <h1>Pay for the wash, not the button press.</h1>
-      <p className="hero-lead">
-        PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the money
-        for the minutes you didn&apos;t get.
-      </p>
-      {onStart && (
-        <button type="button" className="start" onClick={onStart}>
-          Watch a wash get cut short
-        </button>
-      )}
+      <div className="hero-copy">
+        <p className="brand">PayPlug</p>
+        <h1>Pay for the wash, not the button press.</h1>
+        <p className="hero-lead">
+          PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the
+          money for the minutes you didn&apos;t get.
+        </p>
+        {onStart && (
+          <button type="button" className="start" onClick={onStart}>
+            Watch a wash get cut short
+          </button>
+        )}
+      </div>
+      <HeroCompare />
     </header>
   );
 }
