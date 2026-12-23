@@ -252,7 +252,9 @@ describe('adversarial attacks: hostile network', () => {
       },
       newNonce: () => 'n-wifi',
       random: () => 0.5,
-      onEvent: () => undefined,
+      onEvent: () => {
+        return;
+      },
       now: () => now,
       ackLimitMs: TIMEOUT.deviceAckLimitMs,
     });

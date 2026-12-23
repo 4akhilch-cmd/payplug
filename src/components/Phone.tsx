@@ -2,7 +2,7 @@
  * @module components/Phone
  * The resident's screen: pay, watch the minutes, get the receipt.
  */
-import type { ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { TIMEOUT } from '../config';
 import { getMachineProfile } from '../core/machines';
 import { isActive, type Session } from '../core/session';
@@ -32,8 +32,18 @@ function progressStatusText(
 function Progress({ session }: { readonly session: Session }): ReactElement {
   const { boughtMinutes, deliveredMinutes, lastSeenAt, machineId, status } = session;
   const machine = getMachineProfile(machineId);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (status !== 'running') return undefined;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 5000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [status]);
   const isWaiting =
-    status === 'running' && lastSeenAt > 0 && Date.now() - lastSeenAt >= TIMEOUT.waitingBoxMs;
+    status === 'running' && lastSeenAt > 0 && now - lastSeenAt >= TIMEOUT.waitingBoxMs;
   return (
     <div className="progress">
       <p role="status">{progressStatusText(status, machine.runningLabel, isWaiting)}</p>

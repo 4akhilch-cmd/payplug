@@ -52,6 +52,26 @@ function buildStretchPaths(cycles: readonly CycleReplay[]): {
 const { headline: HEADLINE, cutGapsText: CUT_GAPS_TEXT } = computeSummaryText();
 const { runPath: RUN_PATH, quietPath: QUIET_PATH } = buildStretchPaths(SUMMARY.cycles);
 
+function EvidenceNotes(): ReactElement {
+  return (
+    <div className="evidence-notes">
+      <ul className="evidence-legend">
+        <li className="legend-run">Yellow: motor running (≥ 0.5 A)</li>
+        <li className="legend-quiet">Dark: quiet minute (&lt; 0.5 A)</li>
+        <li className="legend-cut">Red outline: ended early ({CUT_GAPS_TEXT} quiet gaps)</li>
+      </ul>
+      <p className="evidence-source">
+        One Delhi home, 2013, iAWE dataset (CC BY 4.0, DOI{' '}
+        <a href="https://doi.org/10.5281/zenodo.24361973">10.5281/zenodo.24361973</a>).
+      </p>
+      <p className="evidence-source">
+        Missing quiet rows were filled with 0 A, so meter dropouts look like pauses. This tests our
+        counting rules, not our sensor or box.
+      </p>
+    </div>
+  );
+}
+
 /** Renders the 24 real-washer stretches computed live through `src/core/session.ts`. */
 export function WasherEvidence(): ReactElement {
   const svgHeight = PAD * 2 + SUMMARY.cycles.length * ROW_STEP;
@@ -82,21 +102,7 @@ export function WasherEvidence(): ReactElement {
             )}
           </svg>
         </figure>
-        <div className="evidence-notes">
-          <ul className="evidence-legend">
-            <li className="legend-run">Yellow: motor running (≥ 0.5 A)</li>
-            <li className="legend-quiet">Dark: quiet minute (&lt; 0.5 A)</li>
-            <li className="legend-cut">Red outline: ended early ({CUT_GAPS_TEXT} quiet gaps)</li>
-          </ul>
-          <p className="evidence-source">
-            One Delhi home, 2013, iAWE dataset (CC BY 4.0, DOI{' '}
-            <a href="https://doi.org/10.5281/zenodo.24361973">10.5281/zenodo.24361973</a>).
-          </p>
-          <p className="evidence-source">
-            Missing quiet rows were filled with 0 A, so meter dropouts look like pauses. This tests
-            our counting rules, not our sensor or box.
-          </p>
-        </div>
+        <EvidenceNotes />
       </div>
     </section>
   );

@@ -44,6 +44,20 @@ function describe(twin: TwinState, kind: MachineKind): string {
   return twin.isRelayOn ? copy.running : 'Locked until paid';
 }
 
+function ChargerBody({ isTurning }: { readonly isTurning: boolean }): ReactElement {
+  return (
+    <>
+      <rect className="washer-body" x="34" y="28" width="162" height="234" rx="12" />
+      <rect className="washer-panel" x="54" y="52" width="122" height="44" rx="6" />
+      <circle className="washer-rim" cx="115" cy="166" r="46" />
+      <circle className={isTurning ? 'lamp lamp-on' : 'washer-glass'} cx="115" cy="166" r="24" />
+      <rect className="washer-knob" x="103" y="156" width="8" height="20" rx="2" />
+      <rect className="washer-knob" x="119" y="156" width="8" height="20" rx="2" />
+      <rect className="washer-knob" x="90" y="228" width="50" height="12" rx="4" />
+    </>
+  );
+}
+
 function MachineBody({
   kind,
   isTurning,
@@ -51,19 +65,7 @@ function MachineBody({
   readonly kind: MachineKind;
   readonly isTurning: boolean;
 }): ReactElement {
-  if (kind === 'ev-charger') {
-    return (
-      <>
-        <rect className="washer-body" x="34" y="28" width="162" height="234" rx="12" />
-        <rect className="washer-panel" x="54" y="52" width="122" height="44" rx="6" />
-        <circle className="washer-rim" cx="115" cy="166" r="46" />
-        <circle className={isTurning ? 'lamp lamp-on' : 'washer-glass'} cx="115" cy="166" r="24" />
-        <rect className="washer-knob" x="103" y="156" width="8" height="20" rx="2" />
-        <rect className="washer-knob" x="119" y="156" width="8" height="20" rx="2" />
-        <rect className="washer-knob" x="90" y="228" width="50" height="12" rx="4" />
-      </>
-    );
-  }
+  if (kind === 'ev-charger') return <ChargerBody isTurning={isTurning} />;
   return (
     <>
       <rect className="washer-body" x="20" y="10" width="190" height="270" rx="10" />

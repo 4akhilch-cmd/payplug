@@ -463,7 +463,7 @@ describe('CurrentChart money view', () => {
         }}
         isPaying={false}
         error={null}
-        onPay={() => undefined}
+        onPay={vi.fn()}
       />,
     );
     expect(screen.getByRole('status').textContent).toBe('Waiting for the box');
