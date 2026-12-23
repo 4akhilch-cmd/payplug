@@ -417,9 +417,12 @@ describe('CurrentChart money view', () => {
     expect(screen.getByText('Start a wash first.')).toBeTruthy();
     click('Dryer');
     expect(screen.getByText('DRYER-01')).toBeTruthy();
+    expect(screen.getByText('Dryer current')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Pay ₹30\.00 by UPI/ })).toBeTruthy();
     click('Charger');
     expect(screen.getByText('CHARGER-01')).toBeTruthy();
+    expect(screen.getByText('Charging current')).toBeTruthy();
+    expect(screen.queryByText(/Motor current/i)).toBeNull();
     expect(screen.getByRole('button', { name: /Pay ₹15\.00 by UPI/ })).toBeTruthy();
   });
 

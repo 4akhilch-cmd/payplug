@@ -8,7 +8,7 @@ import type { LoggedEvent } from '../device/demo';
 /** Renders the latest events. */
 export function ActivityLog({ events }: { readonly events: readonly LoggedEvent[] }): ReactElement {
   return (
-    <section className="log" aria-label="What just happened" tabIndex={0}>
+    <section className="log" aria-label="What just happened">
       {events.length === 0 ? (
         <p>The machine is locked. Pay to start it.</p>
       ) : (

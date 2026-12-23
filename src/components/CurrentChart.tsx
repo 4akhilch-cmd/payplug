@@ -4,13 +4,28 @@
  * and once settled, the hatched undelivered refund block.
  */
 import type { ReactElement } from 'react';
-import { getMachineProfile, type MachineProfile } from '../core/machines';
+import { getMachineProfile, type MachineKind, type MachineProfile } from '../core/machines';
 import type { Session } from '../core/session';
 import { formatRupees, settle } from '../core/settlement';
 
 const WIDTH = 480;
 const HEIGHT = 140;
 const MIN_BAR = 2;
+
+const CHART_COPY: Record<MachineKind, { readonly title: string; readonly threshold: string }> = {
+  washer: {
+    title: 'Motor current',
+    threshold: "Dashed line: below this the motor isn't turning.",
+  },
+  dryer: {
+    title: 'Dryer current',
+    threshold: "Dashed line: below this the dryer isn't heating.",
+  },
+  'ev-charger': {
+    title: 'Charging current',
+    threshold: "Dashed line: below this the charger isn't drawing power.",
+  },
+};
 
 /** Props for {@link CurrentChart}. */
 export interface CurrentChartProps {
@@ -103,7 +118,9 @@ function chartSummary(model: ChartModel): string {
 }
 
 function ChartFooter({ model }: { readonly model: ChartModel }): ReactElement {
-  const { isSettled, isPaused, hasSession, delivered, bought, keptPaise, refundPaise } = model;
+  const { isSettled, isPaused, hasSession, delivered, bought, keptPaise, refundPaise, machine } =
+    model;
+  const thresholdNote = CHART_COPY[machine.kind].threshold;
   if (isSettled) {
     return (
       <div className="chart-money">
@@ -126,11 +143,11 @@ function ChartFooter({ model }: { readonly model: ChartModel }): ReactElement {
   if (hasSession) {
     return (
       <p className="chart-note">
-        {formatRupees(keptPaise)} used · Dashed line: below this the motor isn&apos;t turning.
+        {formatRupees(keptPaise)} used · {thresholdNote}
       </p>
     );
   }
-  return <p className="chart-note">Dashed line: below this the motor isn&apos;t turning.</p>;
+  return <p className="chart-note">{thresholdNote}</p>;
 }
 
 function HatchDefs(): ReactElement {
@@ -188,7 +205,7 @@ export function CurrentChart(props: CurrentChartProps): ReactElement {
   return (
     <figure className="chart">
       <figcaption>
-        <span>Motor current</span>
+        <span>{CHART_COPY[model.machine.kind].title}</span>
         <strong>{(model.milliamps / 1000).toFixed(2)} A</strong>
       </figcaption>
       <ChartSvg model={model} />

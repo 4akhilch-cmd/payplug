@@ -467,10 +467,8 @@ figure svg {
   gap: 0.6rem;
 }
 .log {
-  min-height: 6rem;
-  max-height: 8.5rem;
+  min-height: 5.5rem;
   padding: 0.75rem 1rem;
-  overflow-y: auto;
   background: var(--panel);
 }
 .log ol {
@@ -511,14 +509,47 @@ a {
   max-width: 46rem;
 }
 .evidence {
+  padding-block: 2rem;
   color: var(--paper);
   background: var(--ink);
 }
+.evidence-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 1fr);
+  gap: 1.25rem 2.25rem;
+  align-items: start;
+  width: 100%;
+}
 .evidence-figure {
   width: 100%;
-  max-width: 48rem;
-  padding: 0.75rem;
+  padding: 0.65rem;
   background: var(--panel);
+}
+.evidence-notes {
+  display: grid;
+  gap: 0.85rem;
+  padding-top: 0.25rem;
+}
+.evidence-legend {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  font-weight: 700;
+  list-style: none;
+}
+.evidence-legend li {
+  padding-left: 0.75rem;
+  border-left: 6px solid currentcolor;
+}
+.legend-run {
+  color: var(--yellow);
+}
+.legend-quiet {
+  color: #c4c4cb;
+}
+.legend-cut {
+  color: var(--red-bright);
 }
 .ev-run {
   fill: var(--yellow);
@@ -583,7 +614,8 @@ td {
 @media (max-width: 68rem) {
   .hero,
   .stage,
-  .machine {
+  .machine,
+  .evidence-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .washer {

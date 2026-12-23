@@ -25,14 +25,14 @@ export function MachinePanel({ demo, machineId, snapshot }: MachinePanelProps): 
   const machineUrl = `${window.location.origin}/?machine=${encodeURIComponent(machineId)}`;
   return (
     <div className="machine">
-      {twin && <Washer twin={twin} />}
+      {twin && <Washer twin={twin} machineId={machineId} />}
       <CurrentChart
         samples={samples}
         milliamps={milliamps}
         machineId={machineId}
         session={session}
       />
-      {twin && <BreakIt demo={demo} twin={twin} />}
+      {twin && <BreakIt demo={demo} twin={twin} machineId={machineId} />}
       <QrCode machineId={machineId} url={machineUrl} />
       <ActivityLog events={events} />
     </div>
