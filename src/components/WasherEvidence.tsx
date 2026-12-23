@@ -16,6 +16,8 @@ const PAD = 4;
 
 const PROFILE = getMachineProfile('WASHER-01');
 const SUMMARY = replayCsv(iaweCsv, { machineId: PROFILE.id });
+const MAX_LEN = Math.max(1, ...SUMMARY.cycles.map((c) => c.lengthMinutes));
+const CELL_W = (SVG_WIDTH - PAD * 2) / MAX_LEN;
 
 function computeHeadline(): string {
   const passed = SUMMARY.cyclesRead - SUMMARY.cyclesWronglyCut;
@@ -25,61 +27,55 @@ function computeHeadline(): string {
   return `${String(passed)} of ${String(SUMMARY.cyclesRead)} stretches counted right through, ${String(SUMMARY.cyclesWronglyCut)} ended early after quiet gaps of ${String(minGap)} to ${String(maxGap)} minutes.`;
 }
 
-function StretchRow({
-  cycle,
-  index,
-  cellWidth,
-}: {
-  readonly cycle: CycleReplay;
-  readonly index: number;
-  readonly cellWidth: number;
-}): ReactElement {
-  const y = PAD + index * ROW_STEP;
-  const rowWidth = Math.max(cellWidth, cycle.samples.length * cellWidth);
-  return (
-    <g>
-      {cycle.samples.map((ma, minute) => (
-        <rect
-          key={`${cycle.startIso}-${String(minute)}`}
-          className={ma >= PROFILE.runMinMilliamps ? 'ev-run' : 'ev-quiet'}
-          x={PAD + minute * cellWidth}
-          y={y}
-          width={Math.max(1, cellWidth - 0.8)}
-          height={ROW_HEIGHT}
-        />
-      ))}
-      {cycle.wronglyCut && (
-        <rect
-          className="ev-cut"
-          x={PAD - 1}
-          y={y - 1}
-          width={rowWidth + 2}
-          height={ROW_HEIGHT + 2}
-        />
-      )}
-    </g>
-  );
+function buildStretchPaths(cycles: readonly CycleReplay[]): {
+  readonly runPath: string;
+  readonly quietPath: string;
+} {
+  const runParts: string[] = [];
+  const quietParts: string[] = [];
+  const w = Math.max(1, CELL_W - 0.8).toFixed(2);
+  cycles.forEach((cycle, index) => {
+    const y = PAD + index * ROW_STEP;
+    cycle.samples.forEach((ma, minute) => {
+      const x = (PAD + minute * CELL_W).toFixed(2);
+      const seg = `M${x} ${String(y)}h${w}v${String(ROW_HEIGHT)}h-${w}Z`;
+      if (ma >= PROFILE.runMinMilliamps) runParts.push(seg);
+      else quietParts.push(seg);
+    });
+  });
+  return { runPath: runParts.join(''), quietPath: quietParts.join('') };
 }
+
+const HEADLINE = computeHeadline();
+const { runPath: RUN_PATH, quietPath: QUIET_PATH } = buildStretchPaths(SUMMARY.cycles);
 
 /** Renders the 24 real-washer stretches computed live through `src/core/session.ts`. */
 export function WasherEvidence(): ReactElement {
-  const maxLen = Math.max(1, ...SUMMARY.cycles.map((c) => c.lengthMinutes));
-  const cellWidth = (SVG_WIDTH - PAD * 2) / maxLen;
   const svgHeight = PAD * 2 + SUMMARY.cycles.length * ROW_STEP;
-  const headline = computeHeadline();
   return (
     <section className="evidence" aria-labelledby="evidence-heading">
       <h2 id="evidence-heading">Tested on a real washing machine&apos;s power data</h2>
-      <p>{headline}</p>
+      <p>{HEADLINE}</p>
       <figure className="evidence-figure">
         <svg
           viewBox={`0 0 ${String(SVG_WIDTH)} ${String(svgHeight)}`}
           role="img"
-          aria-label={`${headline} Yellow shows motor running, dark shows quiet minutes, red outline marks the ${String(SUMMARY.cyclesWronglyCut)} stretches ended early.`}
+          aria-label={`${HEADLINE} Yellow shows motor running, dark shows quiet minutes, red outline marks the ${String(SUMMARY.cyclesWronglyCut)} stretches ended early.`}
         >
-          {SUMMARY.cycles.map((cycle, index) => (
-            <StretchRow key={cycle.startIso} cycle={cycle} index={index} cellWidth={cellWidth} />
-          ))}
+          <path className="ev-quiet" d={QUIET_PATH} />
+          <path className="ev-run" d={RUN_PATH} />
+          {SUMMARY.cycles.map((cycle, index) =>
+            cycle.wronglyCut ? (
+              <rect
+                key={cycle.startIso}
+                className="ev-cut"
+                x={PAD - 1}
+                y={PAD + index * ROW_STEP - 1}
+                width={Math.max(CELL_W, cycle.samples.length * CELL_W) + 2}
+                height={ROW_HEIGHT + 2}
+              />
+            ) : null,
+          )}
         </svg>
       </figure>
       <p className="evidence-source">

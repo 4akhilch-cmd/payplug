@@ -71,9 +71,9 @@ test('two pages follow the same wash through the QR link', async ({ browser, bas
     const href = await qrLink.getAttribute('href');
     expect(href).toContain(`/?machine=${machineId}`);
     await pageA.getByRole('button', { name: /^Pay ₹20/ }).click();
-    await expect(pageA.getByText('Washing')).toBeVisible({ timeout: 10_000 });
+    await expect(pageA.getByText('Washing', { exact: true })).toBeVisible({ timeout: 10_000 });
     await pageB.goto(href!);
-    await expect(pageB.getByText('Washing')).toBeVisible({ timeout: 10_000 });
+    await expect(pageB.getByText('Washing', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(pageA.getByLabel("Resident's phone").getByText('₹4.00')).toBeVisible({
       timeout: 25_000,
     });
