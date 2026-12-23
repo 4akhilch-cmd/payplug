@@ -46,6 +46,7 @@ export interface CycleReplay {
   readonly minutesCounted: number;
   readonly endReason: Session['endReason'];
   readonly wronglyCut: boolean;
+  readonly samples: readonly number[];
   readonly refundAt25Paise: number;
   readonly refundAt50Paise: number;
   readonly refundAt75Paise: number;
@@ -234,6 +235,7 @@ function evaluateCycle(cycle: RawCycle, profile: MachineProfile): CycleReplay {
     minutesCounted: result.deliveredMinutes,
     endReason: result.endReason,
     wronglyCut: stoppedEarly && hasLaterActive,
+    samples: cycle.samples,
     refundAt25Paise: refunds[0] ?? 0,
     refundAt50Paise: refunds[1] ?? 0,
     refundAt75Paise: refunds[2] ?? 0,

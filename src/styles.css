@@ -489,6 +489,7 @@ figure svg {
 
 .mode,
 .ledger,
+.evidence,
 .how {
   padding: 1rem var(--gutter);
 }
@@ -497,6 +498,7 @@ a {
   color: inherit;
 }
 .ledger,
+.evidence,
 .how {
   display: grid;
   gap: 1.25rem;
@@ -504,8 +506,37 @@ a {
   padding-block: 3rem;
 }
 .ledger > p,
+.evidence > p,
 .how > p {
-  max-width: 42rem;
+  max-width: 46rem;
+}
+.evidence {
+  color: var(--paper);
+  background: var(--ink);
+}
+.evidence-figure {
+  width: 100%;
+  max-width: 48rem;
+  padding: 0.75rem;
+  background: var(--panel);
+}
+.ev-run {
+  fill: var(--yellow);
+}
+.ev-quiet {
+  fill: #34343b;
+}
+.ev-cut {
+  fill: none;
+  stroke: var(--red-bright);
+  stroke-width: 1.5;
+}
+.evidence-source {
+  font-size: 0.925rem;
+  color: #c4c4cb;
+}
+.evidence-source a {
+  color: var(--yellow);
 }
 .verdict {
   padding: 0.5rem 0.9rem;

@@ -9,6 +9,7 @@ import { Ledger } from './components/Ledger';
 import { MachinePanel } from './components/MachinePanel';
 import { MachineSwitch } from './components/MachineSwitch';
 import { Phone } from './components/Phone';
+import { WasherEvidence } from './components/WasherEvidence';
 import { WOKWI_MACHINE } from './config';
 import { createBrowserDemo, type DemoSetup } from './device/create-demo';
 import { useDemo } from './hooks/useDemo';
@@ -92,6 +93,7 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
       </section>
       <ModeSwitch isConnected={twin === null} isPersistent={isPersistent} />
       <Ledger ledger={ledger} onTamper={tamper && (() => void tamper())} />
+      <WasherEvidence />
       <HowItWorks isConnected={twin === null} />
     </>
   );

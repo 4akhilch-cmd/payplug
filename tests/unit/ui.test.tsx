@@ -422,4 +422,15 @@ describe('CurrentChart money view', () => {
     expect(screen.getByText('CHARGER-01')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Pay ₹15\.00 by UPI/ })).toBeTruthy();
   });
+
+  it('renders the real-washer evidence section computed from the iAWE trace', async () => {
+    const { WasherEvidence } = await import('../../src/components/WasherEvidence');
+    const { container } = render(<WasherEvidence />);
+    expect(
+      screen.getByRole('heading', { name: "Tested on a real washing machine's power data" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/21 of 24 stretches counted right through/)).toBeTruthy();
+    expect(container.querySelectorAll('.ev-cut')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: '10.5281/zenodo.24361973' })).toBeTruthy();
+  });
 });
