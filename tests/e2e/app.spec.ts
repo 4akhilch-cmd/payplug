@@ -18,6 +18,10 @@ async function expectAccessible(page: Page): Promise<void> {
 
 test('guided demo: a wash cut short refunds ₹4.00', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByText('Ordinary UPI switch')).toBeVisible();
+  await expect(
+    page.getByText('21 of 24 stretches counted right through', { exact: false }),
+  ).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Watch a wash get cut short' }).click();
   await expect(page.getByText('Motor running')).toBeVisible();
@@ -25,6 +29,7 @@ test('guided demo: a wash cut short refunds ₹4.00', async ({ page }) => {
   const phone = page.getByLabel("Resident's phone");
   await expect(phone.getByText('32 of 40 min')).toBeVisible({ timeout: 25_000 });
   await expect(phone.getByText('₹4.00')).toBeVisible();
+  await expect(page.getByText('₹16.00 for 32 minutes')).toBeVisible();
   await expect(page.getByText('Every entry checks out.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Secretly edit the first refund' }).click();

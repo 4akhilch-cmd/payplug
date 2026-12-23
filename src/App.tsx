@@ -15,7 +15,13 @@ import { createBrowserDemo, type DemoSetup } from './device/create-demo';
 import { useDemo } from './hooks/useDemo';
 
 /** Headline, action button, and 32-of-40 unplug comparison. */
-function Hero({ onStart }: { readonly onStart: (() => void) | null }): ReactElement {
+function Hero({
+  onStart,
+  isDisabled,
+}: {
+  readonly onStart: (() => void) | null;
+  readonly isDisabled: boolean;
+}): ReactElement {
   return (
     <header className="hero">
       <div className="hero-copy">
@@ -26,7 +32,7 @@ function Hero({ onStart }: { readonly onStart: (() => void) | null }): ReactElem
           money for the minutes you didn&apos;t get.
         </p>
         {onStart && (
-          <button type="button" className="start" onClick={onStart}>
+          <button type="button" className="start" disabled={isDisabled} onClick={onStart}>
             Watch a wash get cut short
           </button>
         )}
@@ -76,7 +82,7 @@ export function App({ setup }: { readonly setup: DemoSetup }): ReactElement {
     : undefined;
   return (
     <>
-      <Hero onStart={twin && isIdle ? start : null} />
+      <Hero onStart={twin ? start : null} isDisabled={!isIdle} />
       <section className="stage" id="demo" aria-label="Live machine">
         <div className="phone-col">
           <MachineSwitch currentMachineId={machineId} onSelect={selectMachine} />
