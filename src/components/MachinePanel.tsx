@@ -26,7 +26,12 @@ export function MachinePanel({ demo, machineId, snapshot }: MachinePanelProps): 
   return (
     <div className="machine">
       {twin && <Washer twin={twin} />}
-      <CurrentChart samples={samples} milliamps={milliamps} />
+      <CurrentChart
+        samples={samples}
+        milliamps={milliamps}
+        machineId={machineId}
+        session={session}
+      />
       <QrCode machineId={machineId} url={machineUrl} />
       {twin && <BreakIt demo={demo} twin={twin} />}
       <ActivityLog events={events} />

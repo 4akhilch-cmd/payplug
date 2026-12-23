@@ -310,8 +310,52 @@ figure svg {
 .bar-idle {
   fill: #8f939b;
 }
+.bar-paused {
+  fill: var(--panel);
+  stroke: var(--yellow);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.5;
+}
 .bar-overload {
   fill: var(--red-bright);
+}
+.hatch-bg {
+  fill: #26262b;
+}
+.hatch-line {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.refund-block {
+  fill: url(#refund-hatch);
+  stroke: var(--paper);
+  stroke-width: 1;
+}
+.chart-money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.chart-money-used {
+  padding-left: 0.6rem;
+  color: var(--yellow);
+  border-left: 6px solid var(--yellow);
+}
+.chart-money-refund {
+  padding-left: 0.6rem;
+  color: var(--paper);
+  border-left: 6px solid var(--paper);
+}
+.chart-paused {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--yellow);
 }
 .threshold {
   stroke: var(--paper);

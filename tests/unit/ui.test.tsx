@@ -336,3 +336,69 @@ describe('Receipt refund status', () => {
     expect(screen.queryByText(/back to you/i)).toBeNull();
   });
 });
+
+describe('CurrentChart money view', () => {
+  it('shows running spend, paused notice, and settled refund labels at 1, 20, 32, and 39 minutes', async () => {
+    const { CurrentChart } = await import('../../src/components/CurrentChart');
+    const { settle } = await import('../../src/core/settlement');
+    const runningSession = {
+      id: 's1',
+      machineId: 'WASHER-01',
+      orderId: 'o1',
+      paymentId: 'p1',
+      status: 'running' as const,
+      paidPaise: 2000,
+      boughtMinutes: 40,
+      deliveredMinutes: 16,
+      idleMinutes: 0,
+      lastSeq: 4,
+      samples: Array.from({ length: 16 }, () => 1900),
+      createdAt: 0,
+      lastSeenAt: 0,
+      endReason: null,
+      settlement: null,
+      refundId: null,
+    };
+    const { rerender, container } = render(
+      <CurrentChart
+        samples={runningSession.samples}
+        milliamps={1900}
+        machineId="WASHER-01"
+        session={runningSession}
+      />,
+    );
+    expect(screen.getByText(/₹8\.00 used/)).toBeTruthy();
+
+    rerender(
+      <CurrentChart
+        samples={[...runningSession.samples, 0, 0]}
+        milliamps={0}
+        machineId="WASHER-01"
+        session={{ ...runningSession, idleMinutes: 2 }}
+      />,
+    );
+    expect(screen.getByText(/Paused\. Not charged unless it restarts\./)).toBeTruthy();
+
+    for (const delivered of [1, 20, 32, 39]) {
+      const split = settle({ paidPaise: 2000, boughtMinutes: 40, deliveredMinutes: delivered });
+      rerender(
+        <CurrentChart
+          samples={Array.from({ length: delivered }, () => 1900)}
+          milliamps={0}
+          machineId="WASHER-01"
+          session={{
+            ...runningSession,
+            status: 'settled',
+            deliveredMinutes: delivered,
+            endReason: 'machine-stopped',
+            settlement: split,
+          }}
+        />,
+      );
+      expect(container.querySelector('.refund-block')).toBeTruthy();
+      expect(
+        screen.getByRole('img', { name: new RegExp(`${String(delivered)} of 40`) }),
+      ).toBeTruthy();
+    }
+  });
+});
