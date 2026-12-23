@@ -33,7 +33,7 @@ function ReceiptIds({ session }: { readonly session: Session }): ReactElement {
 
 function refundWaitNote(session: Session, refundPaise: number): string | null {
   if (refundPaise === 0) return null;
-  if (session.gateway !== 'razorpay') return 'Simulated refund — no money moves.';
+  if (session.gateway !== 'razorpay') return 'Simulated refund. No money moves.';
   if (session.refundStatus === 'processed') return 'Refund processed to your UPI account.';
   return 'Refund started. Banks usually take 5-7 working days.';
 }

@@ -109,18 +109,41 @@ export type WebhookEvent =
     }
   | { readonly kind: 'refund.processed' | 'refund.failed'; readonly refundId: string };
 
+function refundStatusKey(refundId: string): string {
+  return `refund:status:${refundId}`;
+}
+
+function nextRefundStatus(
+  current: RefundStatus | null | undefined,
+  incoming: RefundStatus,
+): RefundStatus {
+  if (current === 'processed') return 'processed';
+  return incoming;
+}
+
 async function recordRefundStatus(
   deps: ServiceDeps,
   refundId: string,
   status: RefundStatus,
 ): Promise<void> {
+  const prev = (await deps.store.get(refundStatusKey(refundId))) as RefundStatus | null;
+  const resolved = nextRefundStatus(prev, status);
+  await deps.store.set(refundStatusKey(refundId), resolved, STORAGE.sessionTtlSeconds);
   const id = await deps.store.get(`refund:${refundId}`);
   if (id === null) return;
-  const { machineId } = await loadSession(deps, id);
-  await withMachine(deps, machineId, async () => {
-    const session = await loadSession(deps, id);
-    await saveSession(deps, { ...session, refundStatus: status });
-  });
+  try {
+    const { machineId } = await loadSession(deps, id);
+    await withMachine(deps, machineId, async () => {
+      const session = await loadSession(deps, id);
+      const finalStatus = nextRefundStatus(session.refundStatus, resolved);
+      if (finalStatus !== session.refundStatus) {
+        await saveSession(deps, { ...session, refundStatus: finalStatus });
+      }
+    });
+  } catch (error) {
+    if (error instanceof ServiceError && error.status === 404) return;
+    throw error;
+  }
 }
 
 /** Handles a webhook; the caller passes the raw body so the signature can be checked. */

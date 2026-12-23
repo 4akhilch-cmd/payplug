@@ -293,8 +293,43 @@ describe('Razorpay', () => {
         )
       ).status,
     ).toBe(200);
-    expect((await backend.getSession(order.sessionId)).refundStatus).toBe('failed');
+    // Final state monotonicity: late refund.failed must not overwrite processed
+    expect((await backend.getSession(order.sessionId)).refundStatus).toBe('processed');
 
+    // Early webhook arriving before settle finishes is remembered and applied on settle
+    const earlyFail = JSON.stringify({
+      event: 'refund.failed',
+      payload: { refund: { entity: { id: 'rzp_4' } } },
+    });
+    expect(
+      (
+        await api(
+          postTo('webhook', earlyFail, {
+            'x-razorpay-signature': await hmacHex('hook', earlyFail),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    const order2 = await backend.createOrder(MACHINE);
+    const cap2 = JSON.stringify({
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_2', order_id: 'rzp_3' } } },
+    });
+    expect(
+      (await api(postTo('webhook', cap2, { 'x-razorpay-signature': await hmacHex('hook', cap2) })))
+        .status,
+    ).toBe(200);
+    await backend.report(
+      await signReport(boxKey, {
+        machineId: MACHINE,
+        sessionId: order2.sessionId,
+        seq: 1,
+        samples: [JAM],
+      }),
+    );
+    expect((await backend.getSession(order2.sessionId)).refundStatus).toBe('failed');
+
+    // Expired/missing wash for a known refund id still returns HTTP 200
     const unknownRefund = JSON.stringify({
       event: 'refund.processed',
       payload: { refund: { entity: { id: 'rfnd_unknown' } } },

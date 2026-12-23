@@ -70,10 +70,12 @@ async function settleSession(
 ): Promise<Session> {
   const settlement = settle(session);
   const refundId = await sendRefund(deps, session, settlement.refundPaise);
+  let earlyStatus: Session['refundStatus'] = null;
   if (refundId !== null) {
     await deps.store.set(`refund:${refundId}`, session.id, STORAGE.sessionTtlSeconds);
+    earlyStatus = (await deps.store.get(`refund:status:${refundId}`)) as Session['refundStatus'];
   }
-  const refundStatus = initialRefundStatus(refundId, deps.gateway.name);
+  const refundStatus = earlyStatus ?? initialRefundStatus(refundId, deps.gateway.name);
   const receipt = await appendToLedger(
     deps.store,
     toLedgerRecord(session, endReason, {
