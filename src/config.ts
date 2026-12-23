@@ -3,13 +3,15 @@
  * Every tunable constant lives here, so no other file has magic numbers.
  */
 
-/** Server-side HTTP and rate-limit constants. */
+/** HTTP and rate-limit constants. */
 export const API = {
   maxBodyBytes: 16 * 1024,
   rateLimitMaxRequests: 240,
   rateLimitWindowMs: 60_000,
   rateLimitMaxIps: 1000,
   upstreamTimeoutMs: 8000,
+  /** The page and the software box drop a stalled request after this long, then retry. */
+  clientTimeoutMs: 8000,
 } as const;
 
 /** App identity shown in the UI. */

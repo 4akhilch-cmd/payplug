@@ -9,6 +9,7 @@ import type { FetchLike } from '../../src/lib/fetch-like';
 import type { WebHandler } from '../../src/lib/http';
 
 const noFetch: FetchLike = () => Promise.reject(new Error('no network'));
+const httpFetch: FetchLike = (input, init) => fetch(input, init);
 
 async function toRequest(req: IncomingMessage, origin: string): Promise<Request> {
   const chunks: Uint8Array[] = [];
@@ -152,7 +153,6 @@ describe('createDeviceRunner', () => {
     const server = await startHttpApi(createApi({ MIN_SAMPLE_MS: '0' }, noFetch));
     try {
       const lines: string[] = [];
-      const httpFetch: FetchLike = (input, init) => fetch(input, init);
       const client = createApiBackend(httpFetch, server.url);
       const runner = createDeviceRunner({
         args: parseDeviceArgs([
@@ -197,7 +197,6 @@ describe('createDeviceRunner', () => {
   it('runs DRYER-01 and CHARGER-01 end to end with their own prices, limits, and refunds', async () => {
     const server = await startHttpApi(createApi({ MIN_SAMPLE_MS: '0' }, noFetch));
     try {
-      const httpFetch: FetchLike = (input, init) => fetch(input, init);
       const client = createApiBackend(httpFetch, server.url);
       const cases = [
         { machine: 'DRYER-01', pullAt: 15, expectedRefund: 1500, ticks: 25 },
@@ -229,6 +228,52 @@ describe('createDeviceRunner', () => {
         });
       }
     } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('stalled requests', () => {
+  it('gives up on a report that never answers, resends it, and still settles the right refund', async () => {
+    const server = await startHttpApi(createApi({ MIN_SAMPLE_MS: '0' }, noFetch));
+    const giveUp = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new DOMException('timed out', 'TimeoutError'));
+      }, 200);
+      return controller.signal;
+    });
+    try {
+      let reports = 0;
+      const stallOnce: FetchLike = (input, init) => {
+        if (String(input).endsWith('/api/report')) reports += 1;
+        if (reports !== 3) return httpFetch(input, init);
+        reports += 1;
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(init.signal?.reason as Error);
+          });
+        });
+      };
+      const client = createApiBackend(httpFetch, server.url);
+      const runner = createDeviceRunner({
+        args: parseDeviceArgs(['--server', server.url, '--machine', 'DRYER-01', '--pull-at', '15']),
+        fetchFn: stallOnce,
+        write: () => undefined,
+        random: () => 0.5,
+      });
+      const order = await client.createOrder('DRYER-01');
+      const paid = await client.confirmPayment(await client.simulatePayment(order.orderId));
+      for (let tick = 0; tick < 25; tick += 1) await runner.step();
+      expect(reports).toBeGreaterThan(4);
+      expect(await client.getSession(paid.id)).toMatchObject({
+        status: 'settled',
+        endReason: 'machine-stopped',
+        deliveredMinutes: 15,
+        settlement: { refundPaise: 1500 },
+      });
+    } finally {
+      giveUp.mockRestore();
       await server.close();
     }
   });

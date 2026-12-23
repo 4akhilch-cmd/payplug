@@ -96,7 +96,7 @@ describe('App with a separate ESP32', () => {
     };
     const fetchFn = async (path: string, init?: RequestInit): Promise<Response> => {
       const name = path.replace('/api/', '').split('?')[0] ?? '';
-      const body = init ? (JSON.parse(init.body as string) as never) : null;
+      const body = init?.body ? (JSON.parse(init.body as string) as never) : null;
       if (name === 'simulate-payment') {
         return Response.json(
           await world.backend.simulatePayment((body as unknown as { orderId: string }).orderId),

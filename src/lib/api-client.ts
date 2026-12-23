@@ -2,6 +2,7 @@
  * @module lib/api-client
  * {@link Backend} over HTTP. The only place the screens touch the network.
  */
+import { API } from '../config';
 import type { Backend } from '../service/backend';
 import type { FetchLike } from './fetch-like';
 
@@ -9,7 +10,10 @@ import type { FetchLike } from './fetch-like';
 export function createApiBackend(fetchFn: FetchLike, baseUrl = ''): Backend {
   const prefix = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
   const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-    const response = await fetchFn(`${prefix}/api/${path}`, init);
+    const response = await fetchFn(`${prefix}/api/${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(API.clientTimeoutMs),
+    });
     if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
     return (await response.json()) as T;
   };
