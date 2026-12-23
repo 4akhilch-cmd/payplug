@@ -246,7 +246,7 @@ describe('stalled requests', () => {
     try {
       let reports = 0;
       const stallOnce: FetchLike = (input, init) => {
-        if (String(input).endsWith('/api/report')) reports += 1;
+        if (input.endsWith('/api/report')) reports += 1;
         if (reports !== 3) return httpFetch(input, init);
         reports += 1;
         return new Promise((_resolve, reject) => {
