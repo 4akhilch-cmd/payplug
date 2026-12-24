@@ -28,8 +28,8 @@ function Pitch({
     <div className="pitch">
       <h1>Pay for the wash, not the button press.</h1>
       <p className="pitch-lead">
-        PayPlug puts UPI on any shared machine. If the machine stops early, it sends back the money
-        for the minutes you didn&apos;t get.
+        PayPlug is a small box between the socket and the machine. You pay by UPI. If the machine
+        stops early, the unused money comes back by itself.
       </p>
       {onStart && (
         <button type="button" className="start" disabled={isDisabled} onClick={onStart}>

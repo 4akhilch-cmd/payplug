@@ -840,10 +840,28 @@ td {
 
 @media (max-width: 75rem) {
   .room {
+    grid-template-columns: minmax(15.5rem, 0.7fr) minmax(0, 2fr);
+    gap: 1.5rem;
+  }
+  .pitch h1 {
+    font-size: 3.7rem;
+  }
+  .start {
+    padding-inline: 1rem;
+    font-size: 1rem;
+  }
+  .stage {
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    gap: 1rem;
+  }
+}
+@media (max-width: 62rem) {
+  .room {
     grid-template-columns: minmax(0, 1fr);
   }
   .pitch h1 {
-    max-width: 12ch;
+    max-width: 18ch;
+    font-size: clamp(3.4rem, 9vw, 5.5rem);
   }
 }
 @media (max-width: 56rem) {

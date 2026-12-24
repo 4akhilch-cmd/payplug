@@ -7,19 +7,19 @@ import type { ReactElement } from 'react';
 const STEPS = [
   {
     title: 'Pay',
-    text: 'The resident scans the QR and pays by UPI. The server checks the payment signature.',
+    text: 'Scan the QR code on the machine and pay by UPI.',
   },
   {
-    title: 'Unlock',
-    text: 'The box sends a random challenge. Only the server can sign it, and only once.',
+    title: 'Start',
+    text: 'The box turns the machine on. Fake or reused unlock messages are rejected.',
   },
   {
-    title: 'Prove',
-    text: 'A current sensor reads the motor every wash minute and signs each batch.',
+    title: 'Measure',
+    text: 'The box measures the electricity the machine uses, minute by minute.',
   },
   {
-    title: 'Settle',
-    text: 'The server counts the minutes the motor ran and refunds the rest.',
+    title: 'Refund',
+    text: 'If the machine stops early, the money for the unused minutes goes back.',
   },
 ] as const;
 

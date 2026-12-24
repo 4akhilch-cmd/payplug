@@ -1,23 +1,43 @@
 # PayPlug demo video script
 
-- **Format:** 1920 × 1080, 30 fps, MP4 (H.264 and AAC), English narration, captions in the bottom bar, no music
-- **Length:** 2:06
-- Every scene is a recording of the running product. Parts shown faster than recorded carry a speed label.
+- **Format:** 1920 × 1080, 30 fps, MP4 (H.264 and AAC), English narration with subtitles, no music
+- **Length:** 2:12
+- After three opening pictures, every scene is a recording of the running product. Scenes that are clearly sped up carry a speed label.
 
-| Starts | On screen                                                                                     | Narration and captions                                                                                                                                                           |
-| ------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00   | First screen, then the same wash on an ordinary UPI switch (₹0 back) and on PayPlug (₹4 back) | A normal UPI switch charges you for pressing start. If the hostel washer stops halfway, that money is gone.                                                                      |
-| 0:08   | "Watch a wash get cut short": the current chart fills, sped up and labelled                   | PayPlug measures the motor, and charges only for the minutes it runs.                                                                                                            |
-| 0:13   | Plug pulled at minute 32; the chart shows "Paused. Not charged unless it restarts."           | At minute thirty-two, someone pulls the plug. PayPlug waits in case the machine is only pausing, then stops.                                                                     |
-| 0:21   | Receipt and chart: ₹16.00 kept, ₹4.00 back                                                    | Thirty-two of forty minutes were delivered, so the owner keeps sixteen rupees and four goes back automatically.                                                                  |
-| 0:29   | ESP32 firmware in Wokwi beside the live payment page, sped up and labelled                    | This is the ESP32 firmware in a simulator, talking to the live server. The payment unlocks it, it measures current, and when the current stops, the unused minutes are refunded. |
-| 0:46   | Box shows LOCKED, Wash settled; receipt shows 17 of 40 min, ₹11.50 back                       | Seventeen of forty minutes ran, so eight rupees fifty is kept and eleven rupees fifty goes back.                                                                                 |
-| 0:53   | Live page for DRYER-01 beside a separate box program                                          | The same box works on a dryer or a two-wheeler charger. Each has its own price, time, and current limits.                                                                        |
-| 1:01   | Dryer unplugged at minute 15 of 30; ₹15.00 back                                               | On the right, a separate box program runs a thirty-rupee dryer. It is unplugged at minute fifteen of thirty, and fifteen rupees goes back.                                       |
-| 1:10   | "Hack a free wash": forged unlock rejected                                                    | A forged unlock is rejected because its signature fails the box's random challenge.                                                                                              |
-| 1:16   | "Jam the motor": relay cut, rest refunded                                                     | If the motor jams and current spikes, the box cuts the relay itself and the server refunds the rest.                                                                             |
-| 1:22   | "Cut the power": settled on proven minutes                                                    | If power cuts out, the server waits for silence to expire and settles on the last proven minute.                                                                                 |
-| 1:29   | Owner's ledger edited in secret; tampering found at entry 1                                   | Every settlement is hash-chained in the ledger. If an owner secretly lowers an old refund by one rupee, the chain breaks and flags entry one.                                    |
-| 1:39   | 24 real power traces, 3 outlined as ended early                                               | We also replayed real power data from a washing machine in Delhi. Twenty-one of twenty-four runs were counted right through. Three were ended early, and we show them.           |
-| 1:50   | "What is simulated here"                                                                      | The metering, signatures, refund rule, and ledger are real code. Payments use a sandbox, and no physical board has been used yet.                                                |
-| 2:00   | Closing card with both links                                                                  | PayPlug. Pay for the wash, not the button press.                                                                                                                                 |
+| Time | Narration and subtitles                                               |
+| ---- | --------------------------------------------------------------------- |
+| 0:00 | You pay twenty rupees for a washing machine.                          |
+| 0:03 | It stops halfway, and your money is gone.                             |
+| 0:07 | PayPlug is a small box between the socket and the machine.            |
+| 0:11 | You pay by UPI, and the machine turns on.                             |
+| 0:14 | If it stops early, the unused money comes back by itself.             |
+| 0:19 | Here is a wash of forty minutes for twenty rupees.                    |
+| 0:22 | The drum fills up as the minutes are used.                            |
+| 0:25 | At minute thirty-two, someone pulls the plug.                         |
+| 0:28 | PayPlug waits a little, in case it is only a pause.                   |
+| 0:33 | Thirty-two minutes were used, so the owner keeps sixteen rupees.      |
+| 0:37 | Eight were not, so four rupees come back.                             |
+| 0:41 | How does it know? It measures the electricity the machine uses.       |
+| 0:46 | This is the real code for the box, running in an ESP32 simulator.     |
+| 0:50 | While the motor runs, the minutes count.                              |
+| 0:54 | Now the motor has stopped.                                            |
+| 0:56 | The box waits twelve wash minutes, because washers pause to soak.     |
+| 1:01 | It never restarted, so the wash ends.                                 |
+| 1:03 | Seventeen minutes were used, and eleven rupees fifty come back.       |
+| 1:09 | It also works for dryers and two-wheeler chargers.                    |
+| 1:13 | This thirty-rupee dryer is unplugged halfway,                         |
+| 1:16 | so fifteen rupees come back.                                          |
+| 1:21 | What if someone tries to cheat?                                       |
+| 1:23 | A fake unlock message is rejected.                                    |
+| 1:26 | If the motor jams, the box switches it off                            |
+| 1:29 | and the rest is refunded.                                             |
+| 1:32 | If the power goes out,                                                |
+| 1:33 | you pay only for the minutes already recorded.                        |
+| 1:38 | Every refund is saved in a record.                                    |
+| 1:40 | If someone secretly changes an old one, PayPlug catches it.           |
+| 1:46 | We also tested it on real power data from a washing machine in Delhi. |
+| 1:51 | It followed twenty-one of twenty-four runs to the end.                |
+| 1:54 | It ended three too early, and we show them.                           |
+| 1:57 | The payments here are a test, so no real money moves.                 |
+| 2:01 | The code is real, but we have not used a physical box yet.            |
+| 2:06 | PayPlug. Pay for the wash, not the button press.                      |
