@@ -7,7 +7,8 @@ PayPlug is a retrofit box that puts UPI on any shared machine, such as a hostel 
 Normal Razorpay UPI refunds take 5–7 working days to reach the source VPA ([Razorpay Refunds](https://razorpay.com/docs/payments/refunds/)). Refunds below ₹1 cannot be sent because Razorpay's minimum refund is ₹1.
 
 - **Live demo:** https://payplug-baloon.vercel.app (no login; press "Watch a wash get cut short")
-- **Demo video:** VIDEO_URL
+- **Demo video (2:06):** [docs/payplug-demo.mp4](docs/payplug-demo.mp4)
+- **Documentation (PDF):** [docs/PayPlug_Documentation.pdf](docs/PayPlug_Documentation.pdf)
 - **ESP32 simulation:** https://wokwi.com/projects/484127084479303681 (Wokwi may queue the build for up to a minute. Keep its tab visible: hidden tabs run slowly.)
 - **Real-washer replay:** replayed 602 minutes of recorded current from a real Delhi washing machine (iAWE 2013) through our exact metering code — 21 of 24 stretches counted right through (max 4-min quiet gap) and 3 ended early on 13–20 min quiet gaps; see [docs/EVIDENCE.md](docs/EVIDENCE.md) or run `npm run replay -- --file tests/fixtures/iawe-washer-minutes.csv`.
 
